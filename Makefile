@@ -48,8 +48,8 @@ endif
 	tools tools-ci tool-golangci-lint tool-betteralign tool-govulncheck tool-benchstat tool-cyclonedx tool-schemadoc \
 	release-notes example schema-gen schema-check sbom sbom-app sbom-bin
 
-check: verify vulncheck tidy schema-gen fmt vet lint-fix align-fix test example
-ci: download tools-ci verify vulncheck tidy-check schema-check fmt-check vet lint align test
+check: verify vulncheck tidy schema-gen fmt vet lint-fix align-fix test example generate-docs
+ci: download tools-ci verify vulncheck tidy-check schema-check generate-check fmt-check vet lint align test
 
 clean:
 	rm -rf $(OUTPUT_DIR)
@@ -218,7 +218,14 @@ _sbom_bin_one:
 		$(CYCLO) bin -json -output "$$bin.sbom.json" "$$bin"; \
 	fi
 
-cli-doc:
-	$(OUTPUT_DIR)/$(BINARY)$(NATIVE_EXTENSION) docs md \
-	--template=table --toc --trim-descriptions --program-name=$(BINARY) \
-	$(PKG)/CLI.md
+.PHONY: generate-docs generate-check
+
+generate-docs:
+	LANG=en $(GO) run ./cmd/$(BINARY) docs md ./cmd/lintkit/CLI.md --program-name $(BINARY) \
+		--style posix --template table --toc
+
+generate-check: generate-docs
+	@git diff --stat --exit-code -- CLI.md || ( \
+		echo "CLI docs are out of date; run 'make generate-docs' and commit changes"; \
+		exit 1; \
+	)
