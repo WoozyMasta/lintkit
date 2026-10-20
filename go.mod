@@ -1,15 +1,15 @@
 module github.com/woozymasta/lintkit
 
-go 1.25.5
+go 1.25.0
 
 require (
-	github.com/woozymasta/flags v0.3.2
-	github.com/woozymasta/pathrules v0.1.2
-	go.yaml.in/yaml/v3 v3.0.4
+	github.com/woozymasta/flags v0.15.0
+	github.com/woozymasta/pathrules v0.3.0
+	go.yaml.in/yaml/v3 v3.0.5
 )
 
 require (
-	golang.org/x/sys v0.43.0 // indirect
-	golang.org/x/term v0.42.0 // indirect
-	golang.org/x/text v0.36.0 // indirect
+	golang.org/x/sys v0.47.0 // indirect
+	golang.org/x/term v0.45.0 // indirect
+	golang.org/x/text v0.41.0 // indirect
 )
