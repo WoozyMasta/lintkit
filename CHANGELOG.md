@@ -14,6 +14,15 @@ and this project adheres to [Semantic Versioning][].
 ### Removed
 -->
 
+## [0.2.4][] - 2026-10-20
+
+### Changed
+
+* Added command-specific examples to CLI help and documentation.
+* Updated dependencies.
+
+[0.2.4]: https://github.com/WoozyMasta/lintkit/compare/v0.2.3...v0.2.4
+
 ## [0.2.3][] - 2026-05-02
 
 ### Changed
