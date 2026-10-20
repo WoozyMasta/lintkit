@@ -10,21 +10,21 @@ import (
 
 // cliOptions describes lintkit CLI flags and subcommands.
 type cliOptions struct {
-	Doc      docCommand      `command:"doc" description:"Render documentation from registry snapshot"`
-	Schema   schemaCommand   `command:"schema" description:"Render JSON Schema from registry snapshot"`
+	Doc      docCommand      `command:"doc"      description:"Render documentation from registry snapshot"`
+	Schema   schemaCommand   `command:"schema"   description:"Render JSON Schema from registry snapshot"`
 	Template templateCommand `command:"template" description:"Print built-in documentation template"`
 	Snapshot snapshotCommand `command:"snapshot" description:"Collect rules from modules or dependency graph and render registry snapshot"`
 }
 
 // markdownRenderFlags groups markdown template and layout flags.
 type markdownRenderFlags struct {
-	TemplateName  string `short:"t" long:"template" description:"Built-in documentation template style" choices:"list;table;html" default:"list"`
-	TemplatePath  string `short:"p" long:"template-file" description:"Path to external template file (.gotmpl), overrides built-in template"`
-	Title         string `short:"T" long:"title" description:"Custom document title in rendered output"`
-	Description   string `short:"D" long:"description" description:"Custom document description in rendered output"`
+	TemplateName  string `short:"t" long:"template"       description:"Built-in documentation template style" default:"list" choices:"list;table;html"`
+	TemplatePath  string `short:"p" long:"template-file"  description:"Path to external template file (.gotmpl), overrides built-in template"`
+	Title         string `short:"T" long:"title"          description:"Custom document title in rendered output"`
+	Description   string `short:"D" long:"description"    description:"Custom document description in rendered output"`
 	ExampleFormat string `short:"e" long:"example-format" description:"Append policy example block to markdown output" choices:"json;yaml"`
-	TOCMode       string `short:"o" long:"toc" description:"TOC mode for markdown output" choices:"auto;always;off" default:"auto"`
-	WrapWidth     int    `short:"w" long:"wrap" description:"Wrap width for plain text fields in markdown output" default:"80"`
+	TOCMode       string `short:"o" long:"toc"            description:"TOC mode for markdown output" default:"auto" choices:"auto;always;off"`
+	WrapWidth     int    `short:"w" long:"wrap"           description:"Wrap width for plain text fields in markdown output" default:"80"`
 }
 
 // checkFlags groups diff-only output validation flag.
@@ -40,22 +40,22 @@ type docFlags struct {
 
 // snapshotFlags groups registry snapshot render and provider collect options.
 type snapshotFlags struct {
-	Format              string     `short:"f" long:"format" description:"Snapshot output format (inferred from snapshot extension when omitted)" choices:"json;yaml"`
-	WorkDir             string     `short:"r" long:"workdir" description:"Working directory for provider collection commands" default:"."`
-	CollectorTempDir    string     `short:"t" long:"temp-dir" description:"Directory for generated collector source (default: system temp)"`
-	Modules             []string   `short:"m" long:"module" description:"Go package import path with LintRulesProvider (repeatable)"`
-	Scopes              []string   `short:"p" long:"scope" description:"Filter providers by rule scope tokens (repeatable)"`
-	Stages              []string   `short:"g" long:"stage" description:"Filter providers by stage tokens (repeatable); cannot be combined with --scope"`
-	IncludeLintkitRules bool       `short:"i" long:"include-lintkit-rules" description:"Include built-in lintkit rules in auto-discovery and snapshot output"`
-	KeepCollector       bool       `long:"keep-collector" description:"Keep generated collector source file for diagnostics"`
-	SoftProviders       bool       `short:"s" long:"soft-providers" description:"Allow duplicate provider rule conflicts and keep first registered rule"`
+	Format              string     `long:"format"                description:"Snapshot output format (inferred from snapshot extension when omitted)"         short:"f" choices:"json;yaml"`
+	WorkDir             string     `long:"workdir"               description:"Working directory for provider collection commands"                             short:"r" default:"."`
+	CollectorTempDir    string     `long:"temp-dir"              description:"Directory for generated collector source (default: system temp)"                short:"t"`
+	Modules             []string   `long:"module"                description:"Go package import path with LintRulesProvider (repeatable)"                     short:"m"`
+	Scopes              []string   `long:"scope"                 description:"Filter providers by rule scope tokens (repeatable)"                             short:"p"`
+	Stages              []string   `long:"stage"                 description:"Filter providers by stage tokens (repeatable); cannot be combined with --scope" short:"g"`
+	IncludeLintkitRules bool       `long:"include-lintkit-rules" description:"Include built-in lintkit rules in auto-discovery and snapshot output"           short:"i"`
+	KeepCollector       bool       `long:"keep-collector"        description:"Keep generated collector source file for diagnostics"`
+	SoftProviders       bool       `long:"soft-providers"        description:"Allow duplicate provider rule conflicts and keep first registered rule"         short:"s"`
 	Check               checkFlags `group:"Output Check"`
 }
 
 // schemaFlags groups policy schema rendering options.
 type schemaFlags struct {
-	Format   string     `short:"f" long:"format" description:"Schema output format (inferred from output extension when omitted)" choices:"json;yaml"`
-	Selector []string   `short:"s" long:"selector" description:"Selector enum kinds (repeatable)" choices:"all;none;module;id;code"`
+	Format   string     `short:"f" long:"format"   choices:"json;yaml"               description:"Schema output format (inferred from output extension when omitted)"`
+	Selector []string   `short:"s" long:"selector" choices:"all;none;module;id;code" description:"Selector enum kinds (repeatable)"`
 	Check    checkFlags `group:"Output Check"`
 }
 
@@ -134,7 +134,7 @@ type schemaCommand struct {
 	runner *cliRunner
 
 	Args struct {
-		Input  string `positional-arg-name:"input" description:"Input registry snapshot path (optional; stdin when omitted)"`
+		Input  string `positional-arg-name:"input"  description:"Input registry snapshot path (optional; stdin when omitted)"`
 		Output string `positional-arg-name:"output" description:"Output schema path (optional; stdout when omitted)"`
 	} `positional-args:"yes"`
 
@@ -159,10 +159,10 @@ type templateCommand struct {
 	runner *cliRunner
 
 	Args struct {
-		Output string `positional-arg-name:"output" description:"Output template file path (optional; stdout when omitted)"`
+		Output string `description:"Output template file path (optional; stdout when omitted)" positional-arg-name:"output"`
 	} `positional-args:"yes"`
 
-	TemplateType string `short:"t" long:"template" description:"Built-in documentation template style" choices:"list;table;html" default:"list"`
+	TemplateType string `description:"Built-in documentation template style" short:"t" default:"list" long:"template" choices:"list;table;html"`
 }
 
 // Execute runs template subcommand.
