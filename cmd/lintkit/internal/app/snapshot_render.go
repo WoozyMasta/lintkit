@@ -41,13 +41,14 @@ func renderSnapshot(
 
 		data, err := json.Marshal(orderedSnapshot)
 		return data, nil, err
+
 	case "yaml":
 		data, err := yamlutil.Marshal(orderedSnapshot)
 		if err != nil {
 			return nil, nil, fmt.Errorf("marshal snapshot yaml: %w", err)
 		}
-
 		return data, nil, nil
+
 	case "markdown":
 		renderOptions := render.Options{
 			TemplateName:        options.TemplateName,
@@ -57,10 +58,6 @@ func renderSnapshot(
 			ExampleFormat:       options.ExampleFormat,
 			WrapWidth:           options.WrapWidth,
 			TOCMode:             options.TOCMode,
-			FooterToolName:      options.FooterToolName,
-			FooterToolURL:       options.FooterToolURL,
-			FooterVersion:       options.FooterVersion,
-			FooterCommit:        options.FooterCommit,
 		}
 
 		rendered, err := render.Snapshot(orderedSnapshot, renderOptions)
@@ -71,6 +68,7 @@ func renderSnapshot(
 		warnings := render.SnapshotAnchorWarnings(orderedSnapshot, renderOptions)
 
 		return rendered, warnings, nil
+
 	default:
 		return nil, nil, fmt.Errorf("unsupported render format %q", options.Format)
 	}

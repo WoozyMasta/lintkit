@@ -6,6 +6,7 @@ package collector
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
@@ -16,27 +17,21 @@ import (
 
 // RunCollector executes generated helper and returns snapshot payload bytes.
 func RunCollector(
+	ctx context.Context,
 	workDir string,
 	collectorTempDir string,
 	keepCollector bool,
 	packages []string,
-	strictProviders bool,
 	scopes []string,
-	stages []string,
 ) ([]byte, error) {
-	source, err := BuildCollectorProgram(
-		packages,
-		strictProviders,
-		scopes,
-		stages,
-	)
+	source, err := BuildCollectorProgram(packages, scopes)
 	if err != nil {
 		return nil, err
 	}
 
 	tempFile, err := os.CreateTemp(collectorTempDir, "lintkit-collect-*.go")
 	if err != nil {
-		return nil, fmt.Errorf("%w: create temporary collector: %w", ErrProviderCollection, err)
+		return nil, fmt.Errorf("%w: create temporary collector: %w", errProviderCollection, err)
 	}
 
 	tempPath := tempFile.Name()
@@ -48,14 +43,14 @@ func RunCollector(
 
 	if _, err := tempFile.Write(source); err != nil {
 		_ = tempFile.Close()
-		return nil, fmt.Errorf("%w: write temporary collector: %w", ErrProviderCollection, err)
+		return nil, fmt.Errorf("%w: write temporary collector: %w", errProviderCollection, err)
 	}
 
 	if err := tempFile.Close(); err != nil {
-		return nil, fmt.Errorf("%w: close temporary collector: %w", ErrProviderCollection, err)
+		return nil, fmt.Errorf("%w: close temporary collector: %w", errProviderCollection, err)
 	}
 
-	payload, err := runGoProgram(workDir, tempPath)
+	payload, err := runGoProgram(ctx, workDir, tempPath)
 	if err != nil {
 		return nil, err
 	}
@@ -72,7 +67,11 @@ func normalizeOptions(options Options) (Options, error) {
 
 	absWorkDir, err := filepath.Abs(options.WorkDir)
 	if err != nil {
-		return Options{}, fmt.Errorf("%w: resolve %q: %w", ErrInvalidWorkDir, options.WorkDir, err)
+		return Options{}, fmt.Errorf(
+			"invalid provider collection workdir: resolve %q: %w",
+			options.WorkDir,
+			err,
+		)
 	}
 
 	options.WorkDir = absWorkDir
@@ -89,7 +88,7 @@ func normalizeOptions(options Options) (Options, error) {
 		if mkdirErr := os.MkdirAll(resolvedCollectorTempDir, 0o750); mkdirErr != nil {
 			return Options{}, fmt.Errorf(
 				"%w: prepare %q: %w",
-				ErrInvalidCollectorTempDir,
+				errInvalidCollectorTempDir,
 				options.CollectorTempDir,
 				mkdirErr,
 			)
@@ -99,7 +98,7 @@ func normalizeOptions(options Options) (Options, error) {
 		if statErr != nil {
 			return Options{}, fmt.Errorf(
 				"%w: resolve %q: %w",
-				ErrInvalidCollectorTempDir,
+				errInvalidCollectorTempDir,
 				options.CollectorTempDir,
 				statErr,
 			)
@@ -108,7 +107,7 @@ func normalizeOptions(options Options) (Options, error) {
 		if !collectorInfo.IsDir() {
 			return Options{}, fmt.Errorf(
 				"%w: %q is not a directory",
-				ErrInvalidCollectorTempDir,
+				errInvalidCollectorTempDir,
 				options.CollectorTempDir,
 			)
 		}
@@ -117,17 +116,12 @@ func normalizeOptions(options Options) (Options, error) {
 	}
 
 	options.Scopes = normalizeFilterTokens(options.Scopes)
-	options.Stages = normalizeFilterTokens(options.Stages)
-	if len(options.Scopes) > 0 && len(options.Stages) > 0 {
-		return Options{}, ErrConflictingRuleFilters
-	}
-
 	return options, nil
 }
 
 // runGoProgram executes one generated go source and returns stdout payload.
-func runGoProgram(workDir string, sourcePath string) ([]byte, error) {
-	command := exec.Command("go", "run", sourcePath)
+func runGoProgram(ctx context.Context, workDir string, sourcePath string) ([]byte, error) {
+	command := exec.CommandContext(ctx, "go", "run", sourcePath)
 	command.Dir = workDir
 
 	var stdout bytes.Buffer
@@ -136,12 +130,17 @@ func runGoProgram(workDir string, sourcePath string) ([]byte, error) {
 	command.Stderr = &stderr
 
 	if err := command.Run(); err != nil {
+		if contextErr := ctx.Err(); contextErr != nil {
+			// Preserve cancellation identity instead of returning a generic go run error.
+			return nil, fmt.Errorf("%w: %w", errProviderCollection, contextErr)
+		}
+
 		detail := strings.TrimSpace(stderr.String())
 		if detail == "" {
 			detail = err.Error()
 		}
 
-		return nil, fmt.Errorf("%w: %s", ErrProviderCollection, detail)
+		return nil, fmt.Errorf("%w: %s", errProviderCollection, detail)
 	}
 
 	return stdout.Bytes(), nil

@@ -52,23 +52,19 @@ func TestRunPolicyConfigBuildWithPathRulesCompiler(t *testing.T) {
 		t.Fatalf("Build() error: %v", err)
 	}
 
-	if !policy.PathEnabled("workspace/main/source.cfg", false) {
-		t.Fatal("PathEnabled(main)=false, want true")
+	if policy.Exclude == nil || !policy.Exclude.Match("workspace/vendor/source.cfg", false) {
+		t.Fatal("global exclude matcher does not match vendor path")
 	}
 
-	if policy.PathEnabled("workspace/vendor/source.cfg", false) {
-		t.Fatal("PathEnabled(vendor)=true, want false")
+	if len(policy.Entries) != 1 {
+		t.Fatalf("len(Entries)=%d, want 1", len(policy.Entries))
 	}
 
-	if len(policy.RuleEntries) != 1 {
-		t.Fatalf("len(RuleEntries)=%d, want 1", len(policy.RuleEntries))
+	if policy.Entries[0].Matcher == nil {
+		t.Fatal("Entries[0].Matcher=nil, want matcher")
 	}
 
-	if policy.RuleEntries[0].Matcher == nil {
-		t.Fatal("RuleEntries[0].Matcher=nil, want matcher")
-	}
-
-	if policy.RuleEntries[0].Matcher.Match("workspace/a/generated/source.cfg", false) {
+	if policy.Entries[0].Matcher.Match("workspace/a/generated/source.cfg", false) {
 		t.Fatal("override exclude matcher mismatch")
 	}
 }

@@ -2,12 +2,12 @@
 
 `linttest` provides small contract-check helpers for downstream modules.
 
-A module that exposes `DiagnosticCatalog()`, `LintRuleSpecs()`, and
-`LintRuleID(code)` can use `linttest.AssertCatalogContract(...)` to verify
-that these pieces stay aligned.
+A module can use `linttest.AssertCatalogContract(...)`
+to compare its validated `lint.CodeCatalog` metadata and stable ID/code mappings
+without maintaining a second registry implementation.
 
-The goal is to catch catalog drift early in module tests, before integration
-with an upstream runtime.
+The goal is to catch catalog drift early in module tests,
+before integration with an upstream runtime.
 
 For diagnostic assertions, use:
 

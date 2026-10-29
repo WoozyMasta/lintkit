@@ -6,29 +6,39 @@ package lint
 
 import "context"
 
-// DiagnosticEmit appends one diagnostic produced by one rule runner.
-type DiagnosticEmit func(diagnostic Diagnostic)
+// RuleContext contains borrowed target input and detached rule options.
+type RuleContext struct {
+	// Options is a detached copy of the effective serializable rule options.
+	Options any
 
-// RunContext stores shared execution context for rule checks.
-type RunContext struct {
-	// Values stores optional caller-provided shared mutable state.
-	Values map[string]any `json:"values,omitempty" yaml:"values,omitempty" jsonschema:"additionalProperties=true"`
+	// Values is borrowed read-only for the duration of Check.
+	Values map[string]any
 
-	// RootDir is optional filesystem root for rules that need path resolution.
-	RootDir string `json:"root_dir,omitempty" yaml:"root_dir,omitempty" jsonschema:"example=./"`
+	// Target identifies the subject for this synchronous rule call.
+	Target Target
 
-	// TargetPath is optional current target path.
-	TargetPath string `json:"target_path,omitempty" yaml:"target_path,omitempty" jsonschema:"example=workspace/main/source.cfg"`
-
-	// TargetKind is optional current target kind (for example source.cfg, module_beta).
-	TargetKind FileKind `json:"target_kind,omitempty" yaml:"target_kind,omitempty" jsonschema:"example=source.cfg,example=module_beta"`
-
-	// Content stores optional raw bytes for in-memory checks.
-	Content []byte `json:"content,omitempty" yaml:"content,omitempty" jsonschema:"description=Raw in-memory content bytes for non-filesystem lint flows."`
-
-	// TargetIsDir reports whether current target path points to directory.
-	TargetIsDir bool `json:"target_is_dir,omitempty" yaml:"target_is_dir,omitempty" jsonschema:"default=false"`
+	// Content is borrowed read-only for the duration of Check.
+	Content []byte
 }
+
+// Target identifies one analysis subject.
+type Target struct {
+	// RootDir is an optional filesystem root for path resolution.
+	RootDir string `json:"root_dir,omitempty" yaml:"root_dir,omitempty"`
+
+	// Path is the caller-provided logical or filesystem target path.
+	Path string `json:"path,omitempty" yaml:"path,omitempty"`
+
+	// Kind is the target file kind.
+	Kind FileKind `json:"kind,omitempty" yaml:"kind,omitempty"`
+
+	// IsDir reports whether Path identifies a directory.
+	IsDir bool `json:"is_dir,omitempty" yaml:"is_dir,omitempty"`
+}
+
+// DiagnosticEmit accepts one diagnostic synchronously during RuleRunner.Check.
+// Runners must not retain or call it after Check returns.
+type DiagnosticEmit func(diagnostic Diagnostic)
 
 // RuleRunner executes one rule against one runtime context.
 type RuleRunner interface {
@@ -36,5 +46,20 @@ type RuleRunner interface {
 	RuleSpec() RuleSpec
 
 	// Check runs one rule and emits zero or more diagnostics.
-	Check(ctx context.Context, run *RunContext, emit DiagnosticEmit) error
+	Check(ctx context.Context, run *RuleContext, emit DiagnosticEmit) error
+}
+
+// IndexByCode groups items by code and preserves their input order per code.
+func IndexByCode[T any, Code comparable](items []T, codeOf func(item T) Code) map[Code][]T {
+	if len(items) == 0 || codeOf == nil {
+		return nil
+	}
+
+	indexed := make(map[Code][]T)
+	for _, item := range items {
+		code := codeOf(item)
+		indexed[code] = append(indexed[code], item)
+	}
+
+	return indexed
 }

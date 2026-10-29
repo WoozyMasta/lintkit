@@ -23,6 +23,7 @@ func ResolveOutputFormat(raw string, outputPath string) string {
 	switch extension {
 	case ".yaml", ".yml":
 		return "yaml"
+
 	default:
 		return "json"
 	}

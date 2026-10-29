@@ -4,12 +4,18 @@
 
 package linting
 
+import (
+	"fmt"
+
+	"github.com/woozymasta/lintkit/lint"
+)
+
 // Merge returns merged config where argument values override receiver values.
 //
 // Merge strategy:
 //   - Exclude: append base+overlay with normalization and dedupe.
 //   - Rules: append base rules then overlay rules with normalization.
-//   - SoftUnknownSelectors: logical OR to avoid unexpected strict failures.
+//   - SoftUnknownSelectors: last explicitly configured boolean wins.
 //   - FailOn: overlay non-empty value overrides base value.
 func (config RunPolicyConfig) Merge(
 	overlay RunPolicyConfig,
@@ -37,7 +43,7 @@ func MergeRunPolicyConfig(
 
 	merged := RunPolicyConfig{
 		Exclude:              mergePatternLists(base.Exclude, overlay.Exclude),
-		SoftUnknownSelectors: base.SoftUnknownSelectors || overlay.SoftUnknownSelectors,
+		SoftUnknownSelectors: mergeOptionalBool(base.SoftUnknownSelectors, overlay.SoftUnknownSelectors),
 		FailOn:               failOn,
 		Rules:                make([]RunPolicyRuleConfig, 0, len(base.Rules)+len(overlay.Rules)),
 	}
@@ -74,27 +80,28 @@ func appendMergedRuleConfigs(
 			Severity: source[index].Severity,
 		}
 
-		normalizedRules, err := NormalizeRuleSettingsMap(
-			map[string]RuleSettings{rule: settings},
-		)
+		selector, err := parseRuleSelector(rule)
 		if err != nil {
 			return err
 		}
 
-		normalizedSelector := ""
-		normalizedSettings := RuleSettings{}
-		for key, value := range normalizedRules {
-			normalizedSelector = key
-			normalizedSettings = value
-			break
+		options, err := lint.CloneOptions(settings.Options)
+		if err != nil {
+			return err
+		}
+
+		settings.Options = options
+		settings.Enabled = cloneBoolPtr(settings.Enabled)
+		if settings.Severity != "" && !isSupportedSeverity(settings.Severity) {
+			return fmt.Errorf("%w: invalid severity %q", ErrInvalidRunPolicy, settings.Severity)
 		}
 
 		*target = append(*target, RunPolicyRuleConfig{
-			Rule:     normalizedSelector,
+			Rule:     selector.raw,
 			Exclude:  normalizePatternList(source[index].Exclude),
-			Options:  normalizedSettings.Options,
-			Enabled:  normalizedSettings.Enabled,
-			Severity: normalizedSettings.Severity,
+			Options:  settings.Options,
+			Enabled:  settings.Enabled,
+			Severity: settings.Severity,
 		})
 	}
 
@@ -112,4 +119,13 @@ func mergePatternLists(base []string, overlay []string) []string {
 	combined = append(combined, overlay...)
 
 	return normalizePatternList(combined)
+}
+
+// mergeOptionalBool returns the last explicitly configured value.
+func mergeOptionalBool(base *bool, overlay *bool) *bool {
+	if overlay != nil {
+		return BoolPtr(*overlay)
+	}
+
+	return cloneBoolPtr(base)
 }

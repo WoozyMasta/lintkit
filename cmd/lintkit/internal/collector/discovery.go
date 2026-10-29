@@ -6,6 +6,7 @@ package collector
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"go/ast"
@@ -19,28 +20,27 @@ import (
 	"strings"
 )
 
-// listDependencyPackages lists all transitive packages for module in workDir.
-func listDependencyPackages(workDir string) ([]listedPackage, error) {
-	command := exec.Command("go", "list", "-deps", "-json", "./...")
+// listDependencyPackages lists build-selected packages in the work directory.
+func listDependencyPackages(ctx context.Context, workDir string) ([]listedPackage, error) {
+	command := exec.CommandContext(ctx, "go", "list", "-deps", "-json", "./...")
 	command.Dir = workDir
 
 	var stdout bytes.Buffer
 	var stderr bytes.Buffer
 	command.Stdout = &stdout
 	command.Stderr = &stderr
-
 	if err := command.Run(); err != nil {
+		if contextErr := ctx.Err(); contextErr != nil {
+			// Preserve cancellation identity instead of returning a generic go list error.
+			return nil, fmt.Errorf("%w: %w", errProviderDiscovery, contextErr)
+		}
+
 		detail := strings.TrimSpace(stderr.String())
 		if detail == "" {
 			detail = err.Error()
 		}
 
-		return nil, fmt.Errorf(
-			"%w: go list packages from %q: %s",
-			ErrProviderDiscovery,
-			workDir,
-			detail,
-		)
+		return nil, fmt.Errorf("%w: go list packages from %q: %s", errProviderDiscovery, workDir, detail)
 	}
 
 	decoder := json.NewDecoder(&stdout)
@@ -52,144 +52,186 @@ func listDependencyPackages(workDir string) ([]listedPackage, error) {
 				break
 			}
 
-			return nil, fmt.Errorf(
-				"%w: decode go list package stream: %w",
-				ErrProviderDiscovery,
-				err,
-			)
+			return nil, fmt.Errorf("%w: decode go list package stream: %w", errProviderDiscovery, err)
 		}
 
-		if strings.TrimSpace(item.Dir) == "" || len(item.GoFiles) == 0 {
+		if item.Dir == "" || len(item.GoFiles)+len(item.CgoFiles) == 0 {
 			continue
 		}
 
 		packages = append(packages, item)
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+	}
+
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
 
 	return packages, nil
 }
 
-// detectProviderImportPaths finds packages exposing LintRulesProvider.
-func detectProviderImportPaths(packages []listedPackage) []string {
-	fileSet := token.NewFileSet()
-	imports := make([]string, 0, len(packages))
-	for packageIndex := range packages {
-		item := packages[packageIndex]
-		if item.Standard || strings.TrimSpace(item.ImportPath) == "" ||
-			strings.TrimSpace(item.Dir) == "" || len(item.GoFiles) == 0 {
+// resolveExplicitPackagePaths converts workdir-relative package paths to import paths.
+func resolveExplicitPackagePaths(ctx context.Context, workDir string, values []string) ([]string, error) {
+	packages := make([]string, 0, len(values))
+	for _, value := range values {
+		packagePath := strings.TrimSpace(value)
+		if !isRelativePackagePath(packagePath) {
+			packages = append(packages, packagePath)
 			continue
 		}
 
-		state := directoryState{}
-		for fileIndex := range item.GoFiles {
-			filePath := filepath.Join(item.Dir, item.GoFiles[fileIndex])
-			parsed, _ := parser.ParseFile(
+		importPath, err := resolveRelativePackagePath(ctx, workDir, packagePath)
+		if err != nil {
+			return nil, err
+		}
+		packages = append(packages, importPath)
+	}
+
+	return normalizeModuleImportPaths(packages), nil
+}
+
+// isRelativePackagePath reports whether value uses a workdir-relative Go path.
+func isRelativePackagePath(value string) bool {
+	return strings.HasPrefix(value, "./") || strings.HasPrefix(value, ".\\")
+}
+
+// resolveRelativePackagePath asks go list for one package's canonical import path.
+func resolveRelativePackagePath(ctx context.Context, workDir string, packagePath string) (string, error) {
+	pattern := strings.ReplaceAll(packagePath, "\\", "/")
+	command := exec.CommandContext(ctx, "go", "list", "-f", "{{.ImportPath}}", pattern)
+	command.Dir = workDir
+
+	var stdout bytes.Buffer
+	var stderr bytes.Buffer
+	command.Stdout = &stdout
+	command.Stderr = &stderr
+	if err := command.Run(); err != nil {
+		if contextErr := ctx.Err(); contextErr != nil {
+			return "", fmt.Errorf("resolve relative provider package %q: %w", packagePath, contextErr)
+		}
+
+		detail := strings.TrimSpace(stderr.String())
+		if detail == "" {
+			detail = err.Error()
+		}
+
+		return "", fmt.Errorf("resolve relative provider package %q: %s", packagePath, detail)
+	}
+
+	lines := strings.Split(strings.TrimSpace(stdout.String()), "\n")
+	if len(lines) != 1 || strings.TrimSpace(lines[0]) == "" {
+		return "", fmt.Errorf(
+			"resolve relative provider package %q: expected one package, got %d",
+			packagePath,
+			len(lines),
+		)
+	}
+
+	return strings.TrimSpace(lines[0]), nil
+}
+
+// detectProviderImportPaths finds packages exposing NewLintProvider factories.
+func detectProviderImportPaths(ctx context.Context, packages []listedPackage) ([]string, error) {
+	fileSet := token.NewFileSet()
+	imports := make([]string, 0, len(packages))
+	for packageIndex := range packages {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+
+		item := packages[packageIndex]
+		if item.Standard || strings.TrimSpace(item.ImportPath) == "" ||
+			strings.TrimSpace(item.Dir) == "" || len(item.GoFiles)+len(item.CgoFiles) == 0 {
+			continue
+		}
+
+		found := false
+		files := append(slices.Clone(item.GoFiles), item.CgoFiles...)
+		for fileIndex := range files {
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
+
+			filePath := filepath.Join(item.Dir, files[fileIndex])
+			parsed, err := parser.ParseFile(
 				fileSet,
 				filePath,
 				nil,
 				parser.SkipObjectResolution,
 			)
+			if err != nil {
+				return nil, fmt.Errorf("parse provider candidate %q (%s): %w", item.ImportPath, filePath, err)
+			}
 			if parsed == nil {
-				// Ignore broken or temporary Go files during provider discovery.
-				continue
+				return nil, fmt.Errorf("parse provider candidate %q (%s): parser returned no file", item.ImportPath, filePath)
 			}
 
-			applyProviderDeclState(&state, parsed)
+			for _, declaration := range parsed.Decls {
+				if err := ctx.Err(); err != nil {
+					return nil, err
+				}
+
+				function, ok := declaration.(*ast.FuncDecl)
+				if ok && isProviderFactory(function) {
+					found = true
+					break
+				}
+			}
+
+			if found {
+				break
+			}
 		}
 
-		if state.hasProviderType && state.hasRegisterMethod {
+		if found {
 			imports = append(imports, item.ImportPath)
 		}
 	}
 
-	return normalizeModuleImportPaths(imports)
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+
+	return normalizeModuleImportPaths(imports), nil
 }
 
-// applyProviderDeclState updates provider detection state from one parsed file.
-func applyProviderDeclState(state *directoryState, parsed *ast.File) {
-	for index := range parsed.Decls {
-		switch declaration := parsed.Decls[index].(type) {
-		case *ast.GenDecl:
-			if declaration.Tok != token.TYPE {
-				continue
-			}
-
-			for specIndex := range declaration.Specs {
-				typeSpec, ok := declaration.Specs[specIndex].(*ast.TypeSpec)
-				if !ok {
-					continue
-				}
-
-				if typeSpec.Name == nil || typeSpec.Name.Name != "LintRulesProvider" {
-					continue
-				}
-
-				if _, ok := typeSpec.Type.(*ast.StructType); ok {
-					state.hasProviderType = true
-				}
-			}
-		case *ast.FuncDecl:
-			if declaration.Recv == nil || declaration.Name == nil ||
-				declaration.Name.Name != "RegisterRules" {
-				continue
-			}
-
-			if receiverTypeName(declaration.Recv) == "LintRulesProvider" &&
-				isProviderRegisterMethod(declaration) {
-				state.hasRegisterMethod = true
-			}
-		}
+// isProviderFactory identifies a syntactic candidate; generated assignment checks its actual types.
+func isProviderFactory(function *ast.FuncDecl) bool {
+	if function == nil ||
+		function.Recv != nil ||
+		function.Name == nil ||
+		function.Name.Name != "NewLintProvider" ||
+		function.Type == nil ||
+		function.Type.TypeParams != nil {
+		return false
 	}
+	if fieldListItemCount(function.Type.Params) != 0 ||
+		fieldListItemCount(function.Type.Results) != 2 {
+		return false
+	}
+
+	return true
 }
 
-// isProviderRegisterMethod reports whether RegisterRules has provider shape.
-func isProviderRegisterMethod(function *ast.FuncDecl) bool {
-	if function == nil || function.Type == nil {
-		return false
-	}
-
-	if fieldListItemCount(function.Type.Params) != 1 {
-		return false
-	}
-
-	if fieldListItemCount(function.Type.Results) != 1 {
-		return false
-	}
-
-	if len(function.Type.Results.List) != 1 {
-		return false
-	}
-
-	return isErrorType(function.Type.Results.List[0].Type)
-}
-
-// fieldListItemCount returns expanded item count for one ast field list.
+// fieldListItemCount returns expanded item count for one AST field list.
 func fieldListItemCount(list *ast.FieldList) int {
-	if list == nil || len(list.List) == 0 {
+	if list == nil {
 		return 0
 	}
 
 	count := 0
-	for index := range list.List {
-		if len(list.List[index].Names) == 0 {
+	for _, field := range list.List {
+		if len(field.Names) == 0 {
 			count++
 			continue
 		}
 
-		count += len(list.List[index].Names)
+		count += len(field.Names)
 	}
 
 	return count
-}
-
-// isErrorType reports whether type expression is builtin error interface.
-func isErrorType(expression ast.Expr) bool {
-	identifier, ok := expression.(*ast.Ident)
-	if !ok || identifier == nil {
-		return false
-	}
-
-	return identifier.Name == "error"
 }
 
 // ensureGoModuleInWorkDir validates presence of go.mod in workdir.
@@ -197,7 +239,7 @@ func ensureGoModuleInWorkDir(workDir string) error {
 	modulePath := filepath.Join(workDir, "go.mod")
 	info, err := os.Stat(modulePath)
 	if err != nil || info.IsDir() {
-		return fmt.Errorf("%w: %q", ErrNoGoModuleInWorkDir, workDir)
+		return fmt.Errorf("workdir has no go.mod: %q", workDir)
 	}
 
 	return nil
@@ -211,12 +253,11 @@ func normalizeModuleImportPaths(values []string) []string {
 
 	seen := make(map[string]struct{}, len(values))
 	out := make([]string, 0, len(values))
-	for index := range values {
-		item := strings.TrimSpace(values[index])
+	for _, value := range values {
+		item := strings.TrimSpace(value)
 		if item == "" {
 			continue
 		}
-
 		if _, exists := seen[item]; exists {
 			continue
 		}
@@ -227,25 +268,4 @@ func normalizeModuleImportPaths(values []string) []string {
 
 	slices.Sort(out)
 	return out
-}
-
-// receiverTypeName extracts receiver base type name from receiver declaration.
-func receiverTypeName(receiver *ast.FieldList) string {
-	if receiver == nil || len(receiver.List) == 0 || receiver.List[0].Type == nil {
-		return ""
-	}
-
-	switch item := receiver.List[0].Type.(type) {
-	case *ast.Ident:
-		return item.Name
-	case *ast.StarExpr:
-		ident, ok := item.X.(*ast.Ident)
-		if !ok {
-			return ""
-		}
-
-		return ident.Name
-	default:
-		return ""
-	}
 }

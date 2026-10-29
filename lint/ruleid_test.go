@@ -12,15 +12,15 @@ func TestBuildRuleID(t *testing.T) {
 	tests := []struct {
 		name        string
 		module      string
-		stage       Stage
+		scope       string
 		description string
 		fallback    Code
 		want        string
 	}{
 		{
-			name:        "stage and description",
+			name:        "scope and description",
 			module:      "rvcfg",
-			stage:       "parse",
+			scope:       "parse",
 			description: "expected value",
 			fallback:    2016,
 			want:        "rvcfg.parse.expected-value",
@@ -28,7 +28,7 @@ func TestBuildRuleID(t *testing.T) {
 		{
 			name:        "fallback code",
 			module:      "pofile",
-			stage:       "lint",
+			scope:       "lint",
 			description: "",
 			fallback:    2001,
 			want:        "pofile.lint.rule-2001",
@@ -36,7 +36,7 @@ func TestBuildRuleID(t *testing.T) {
 		{
 			name:        "description starts digit",
 			module:      "module_alpha",
-			stage:       "stage",
+			scope:       "stage",
 			description: "123 value",
 			fallback:    1001,
 			want:        "module_alpha.stage.rule-123-value",
@@ -44,7 +44,7 @@ func TestBuildRuleID(t *testing.T) {
 		{
 			name:        "non ascii description fallback",
 			module:      "module_alpha",
-			stage:       "parse",
+			scope:       "parse",
 			description: "неожиданная ошибка",
 			fallback:    2002,
 			want:        "module_alpha.parse.rule-2002",
@@ -52,7 +52,7 @@ func TestBuildRuleID(t *testing.T) {
 		{
 			name:        "short description fallback",
 			module:      "module_alpha",
-			stage:       "parse",
+			scope:       "parse",
 			description: "ab",
 			fallback:    2003,
 			want:        "module_alpha.parse.rule-2003",
@@ -60,7 +60,7 @@ func TestBuildRuleID(t *testing.T) {
 		{
 			name:        "separator collapse",
 			module:      "module_alpha",
-			stage:       "parse",
+			scope:       "parse",
 			description: "a   ---   b",
 			fallback:    0,
 			want:        "module_alpha.parse.a-b",
@@ -68,7 +68,7 @@ func TestBuildRuleID(t *testing.T) {
 		{
 			name:        "empty inputs",
 			module:      "",
-			stage:       "",
+			scope:       "",
 			description: "",
 			fallback:    0,
 			want:        "module.rule",
@@ -76,11 +76,10 @@ func TestBuildRuleID(t *testing.T) {
 	}
 
 	for _, tc := range tests {
-		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			got := BuildRuleID(tc.module, tc.stage, tc.description, tc.fallback)
+			got := BuildRuleID(tc.module, tc.scope, tc.description, tc.fallback)
 			if got != tc.want {
 				t.Fatalf("BuildRuleID()=%q, want %q", got, tc.want)
 			}

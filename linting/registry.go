@@ -5,6 +5,7 @@
 package linting
 
 import (
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
@@ -16,7 +17,7 @@ import (
 // Registry stores registered lint rules and provides deterministic lookups.
 type Registry struct {
 	// byID stores rule metadata by stable rule ID.
-	byID map[string]lint.RuleSpec
+	byID map[string]*lint.RuleSpec
 
 	// codeOwners stores non-empty rule codes and owning rule IDs.
 	codeOwners map[string]string
@@ -43,7 +44,7 @@ type Registry struct {
 // NewRegistry creates an empty rule registry.
 func NewRegistry() *Registry {
 	return &Registry{
-		byID:       make(map[string]lint.RuleSpec),
+		byID:       make(map[string]*lint.RuleSpec),
 		codeOwners: make(map[string]string),
 		byModule:   make(map[string]lint.ModuleSpec),
 	}
@@ -85,7 +86,7 @@ func (registry *Registry) Register(spec lint.RuleSpec) error {
 		return err
 	}
 
-	registry.byID[normalized.ID] = normalized
+	registry.byID[normalized.ID] = &normalized
 	if normalized.Code != "" {
 		registry.codeOwners[normalized.Code] = normalized.ID
 	}
@@ -127,7 +128,6 @@ func (registry *Registry) RegisterMany(specs ...lint.RuleSpec) error {
 					item.ID,
 				)
 			}
-
 			seenCodes[item.Code] = item.ID
 		}
 
@@ -157,19 +157,20 @@ func (registry *Registry) RegisterMany(specs ...lint.RuleSpec) error {
 	}
 
 	for index := range normalized {
-		registry.byID[normalized[index].ID] = normalized[index]
-		if normalized[index].Code != "" {
-			registry.codeOwners[normalized[index].Code] = normalized[index].ID
+		spec := normalized[index]
+		registry.byID[spec.ID] = &spec
+		if spec.Code != "" {
+			registry.codeOwners[spec.Code] = spec.ID
 		}
 
 		if err := registry.registerModuleLocked(lint.ModuleSpec{
-			ID: normalized[index].Module,
+			ID: spec.Module,
 		}); err != nil {
 			return err
 		}
 	}
-	registry.invalidateCachesLocked()
 
+	registry.invalidateCachesLocked()
 	return nil
 }
 
@@ -183,32 +184,6 @@ func (registry *Registry) RegisterModule(spec lint.ModuleSpec) error {
 	defer registry.mu.Unlock()
 
 	return registry.registerModuleLocked(spec)
-}
-
-// registerModuleLocked validates and upserts module metadata.
-//
-// Caller must hold registry.mu write lock.
-func (registry *Registry) registerModuleLocked(spec lint.ModuleSpec) error {
-	normalized, err := normalizeModuleSpec(spec)
-	if err != nil {
-		return err
-	}
-
-	existing, exists := registry.byModule[normalized.ID]
-	if !exists {
-		registry.byModule[normalized.ID] = normalized
-		registry.invalidateCachesLocked()
-		return nil
-	}
-
-	merged, err := mergeModuleSpecs(existing, normalized)
-	if err != nil {
-		return err
-	}
-
-	registry.byModule[normalized.ID] = merged
-	registry.invalidateCachesLocked()
-	return nil
 }
 
 // Module returns one registered module metadata descriptor by ID.
@@ -266,38 +241,16 @@ func (registry *Registry) Rule(id string) (lint.RuleSpec, bool) {
 	defer registry.mu.RUnlock()
 
 	spec, ok := registry.byID[key]
-	if !ok {
+	if !ok || spec == nil {
 		return lint.RuleSpec{}, false
 	}
 
-	return cloneRuleSpec(spec), true
+	return cloneRuleSpec(*spec), true
 }
 
 // Rules returns deterministic sorted copy of all registered rule specs.
 func (registry *Registry) Rules() []lint.RuleSpec {
 	return cloneRuleSpecs(registry.rulesView())
-}
-
-// rulesView returns internal cached sorted rule specs for read-only usage.
-func (registry *Registry) rulesView() []lint.RuleSpec {
-	if registry == nil {
-		return nil
-	}
-
-	registry.mu.Lock()
-	defer registry.mu.Unlock()
-
-	if registry.cachedRules == nil {
-		cached := make([]lint.RuleSpec, 0, len(registry.byID))
-		for _, spec := range registry.byID {
-			cached = append(cached, spec)
-		}
-
-		sortRuleSpecs(cached)
-		registry.cachedRules = cached
-	}
-
-	return registry.cachedRules
 }
 
 // RulesByModule returns deterministic sorted rules by module namespace.
@@ -316,11 +269,11 @@ func (registry *Registry) RulesByModule(module string) []lint.RuleSpec {
 
 	out := make([]lint.RuleSpec, 0, len(registry.byID))
 	for _, spec := range registry.byID {
-		if spec.Module != moduleKey {
+		if spec == nil || spec.Module != moduleKey {
 			continue
 		}
 
-		out = append(out, spec)
+		out = append(out, cloneRuleSpec(*spec))
 	}
 
 	sortRuleSpecs(out)
@@ -350,7 +303,9 @@ func (registry *Registry) Snapshot() lint.RegistrySnapshot {
 		if registry.cachedRules == nil {
 			cachedRules := make([]lint.RuleSpec, 0, len(registry.byID))
 			for _, spec := range registry.byID {
-				cachedRules = append(cachedRules, spec)
+				if spec != nil {
+					cachedRules = append(cachedRules, *spec)
+				}
 			}
 
 			sortRuleSpecs(cachedRules)
@@ -370,6 +325,78 @@ func (registry *Registry) Snapshot() lint.RegistrySnapshot {
 	}
 }
 
+// ExportJSON returns registry snapshot encoded as JSON.
+func (registry *Registry) ExportJSON(pretty bool) ([]byte, error) {
+	snapshot := registry.Snapshot()
+	if pretty {
+		return json.MarshalIndent(snapshot, "", "  ")
+	}
+
+	return json.Marshal(snapshot)
+}
+
+// registerModuleLocked validates and upserts module metadata.
+//
+// Caller must hold registry.mu write lock.
+func (registry *Registry) registerModuleLocked(spec lint.ModuleSpec) error {
+	normalized, err := normalizeModuleSpec(spec)
+	if err != nil {
+		return err
+	}
+
+	existing, exists := registry.byModule[normalized.ID]
+	if !exists {
+		registry.byModule[normalized.ID] = normalized
+		registry.invalidateCachesLocked()
+		return nil
+	}
+
+	merged, err := mergeModuleSpecs(existing, normalized)
+	if err != nil {
+		return err
+	}
+
+	registry.byModule[normalized.ID] = merged
+	registry.invalidateCachesLocked()
+	return nil
+}
+
+// rulePointer returns immutable metadata for engine-owned runtime execution.
+func (registry *Registry) rulePointer(id string) *lint.RuleSpec {
+	if registry == nil {
+		return nil
+	}
+
+	registry.mu.RLock()
+	defer registry.mu.RUnlock()
+
+	return registry.byID[id]
+}
+
+// rulesView returns internal cached sorted rule specs for read-only usage.
+func (registry *Registry) rulesView() []lint.RuleSpec {
+	if registry == nil {
+		return nil
+	}
+
+	registry.mu.Lock()
+	defer registry.mu.Unlock()
+
+	if registry.cachedRules == nil {
+		cached := make([]lint.RuleSpec, 0, len(registry.byID))
+		for _, spec := range registry.byID {
+			if spec != nil {
+				cached = append(cached, *spec)
+			}
+		}
+
+		sortRuleSpecs(cached)
+		registry.cachedRules = cached
+	}
+
+	return registry.cachedRules
+}
+
 // invalidateCachesLocked clears sorted list and snapshot caches.
 //
 // Caller must hold registry.mu write lock.
@@ -378,6 +405,16 @@ func (registry *Registry) invalidateCachesLocked() {
 	registry.cachedModules = nil
 	registry.cachedSnapshot = lint.RegistrySnapshot{}
 	registry.hasCachedSnapshot = false
+}
+
+// cloneRuleSpec copies an already validated registry rule contract.
+func cloneRuleSpec(spec lint.RuleSpec) lint.RuleSpec {
+	cloned, err := lint.CloneRuleSpec(spec)
+	if err != nil {
+		return lint.RuleSpec{}
+	}
+
+	return cloned
 }
 
 // cloneRuleSpecs returns copy of rule specs slice.
@@ -402,189 +439,8 @@ func cloneModuleSpecs(specs []lint.ModuleSpec) []lint.ModuleSpec {
 
 	out := make([]lint.ModuleSpec, len(specs))
 	copy(out, specs)
+
 	return out
-}
-
-// normalizeRuleSpec validates and normalizes one rule metadata descriptor.
-func normalizeRuleSpec(spec lint.RuleSpec) (lint.RuleSpec, error) {
-	out := spec
-	out.ID = trimASCIIOrSpace(out.ID)
-	out.Module = trimASCIIOrSpace(out.Module)
-	out.Scope = trimASCIIOrSpace(out.Scope)
-	out.ScopeDescription = trimASCIIOrSpace(out.ScopeDescription)
-	out.Message = trimASCIIOrSpace(out.Message)
-	out.Code = trimASCIIOrSpace(out.Code)
-
-	if out.DefaultSeverity == "" {
-		out.DefaultSeverity = lint.SeverityWarning
-	}
-
-	if out.ID == "" {
-		return lint.RuleSpec{}, fmt.Errorf("%w: empty id", ErrInvalidRuleSpec)
-	}
-
-	if !isValidRuleID(out.ID) {
-		return lint.RuleSpec{}, fmt.Errorf("%w: invalid id %q", ErrInvalidRuleSpec, out.ID)
-	}
-
-	if out.Module == "" {
-		return lint.RuleSpec{}, fmt.Errorf("%w: empty module for %q", ErrInvalidRuleSpec, out.ID)
-	}
-
-	if !isValidModule(out.Module) {
-		return lint.RuleSpec{}, fmt.Errorf(
-			"%w: invalid module %q",
-			ErrInvalidRuleSpec,
-			out.Module,
-		)
-	}
-
-	if !strings.HasPrefix(out.ID, out.Module+".") {
-		return lint.RuleSpec{}, fmt.Errorf(
-			"%w: id %q must start with module prefix %q",
-			ErrInvalidRuleSpec,
-			out.ID,
-			out.Module+".",
-		)
-	}
-
-	if out.Message == "" {
-		return lint.RuleSpec{}, fmt.Errorf("%w: empty message for %q", ErrInvalidRuleSpec, out.ID)
-	}
-
-	if !isSupportedSeverity(out.DefaultSeverity) {
-		return lint.RuleSpec{}, fmt.Errorf(
-			"%w: invalid severity %q for %q",
-			ErrInvalidRuleSpec,
-			out.DefaultSeverity,
-			out.ID,
-		)
-	}
-
-	if out.Code != "" && !isValidCode(out.Code) {
-		return lint.RuleSpec{}, fmt.Errorf(
-			"%w: invalid code %q for %q",
-			ErrInvalidRuleSpec,
-			out.Code,
-			out.ID,
-		)
-	}
-
-	if out.Scope != "" && !isValidScope(out.Scope) {
-		return lint.RuleSpec{}, fmt.Errorf(
-			"%w: invalid scope %q for %q",
-			ErrInvalidRuleSpec,
-			out.Scope,
-			out.ID,
-		)
-	}
-
-	if out.Scope != "" && out.ScopeDescription == "" {
-		return lint.RuleSpec{}, fmt.Errorf(
-			"%w: empty scope_description for %q",
-			ErrInvalidRuleSpec,
-			out.ID,
-		)
-	}
-
-	out.DefaultEnabled = cloneBoolPtr(out.DefaultEnabled)
-	out.DefaultOptions = cloneDynamicValue(out.DefaultOptions)
-	out.FileKinds = lint.NormalizeFileKinds(out.FileKinds)
-	return out, nil
-}
-
-// normalizeModuleSpec validates and normalizes one module metadata descriptor.
-func normalizeModuleSpec(spec lint.ModuleSpec) (lint.ModuleSpec, error) {
-	out := spec
-	out.ID = trimASCIIOrSpace(out.ID)
-	out.Name = trimASCIIOrSpace(out.Name)
-	out.Description = trimASCIIOrSpace(out.Description)
-
-	if out.ID == "" {
-		return lint.ModuleSpec{}, fmt.Errorf("%w: empty id", ErrInvalidModuleSpec)
-	}
-
-	if !isValidModule(out.ID) {
-		return lint.ModuleSpec{}, fmt.Errorf(
-			"%w: invalid id %q",
-			ErrInvalidModuleSpec,
-			out.ID,
-		)
-	}
-
-	return out, nil
-}
-
-// mergeModuleSpecs merges two metadata descriptors for the same module ID.
-func mergeModuleSpecs(
-	base lint.ModuleSpec,
-	update lint.ModuleSpec,
-) (lint.ModuleSpec, error) {
-	if trimASCIIOrSpace(base.ID) != trimASCIIOrSpace(update.ID) {
-		return lint.ModuleSpec{}, fmt.Errorf(
-			"%w: module id mismatch %q vs %q",
-			ErrInvalidModuleSpec,
-			base.ID,
-			update.ID,
-		)
-	}
-
-	merged := base
-	if update.Name != "" {
-		if merged.Name != "" && merged.Name != update.Name {
-			return lint.ModuleSpec{}, fmt.Errorf(
-				"%w: id %q name %q vs %q",
-				ErrConflictingModuleSpec,
-				base.ID,
-				merged.Name,
-				update.Name,
-			)
-		}
-
-		merged.Name = update.Name
-	}
-
-	if update.Description != "" {
-		if merged.Description != "" && merged.Description != update.Description {
-			return lint.ModuleSpec{}, fmt.Errorf(
-				"%w: id %q description conflict",
-				ErrConflictingModuleSpec,
-				base.ID,
-			)
-		}
-
-		merged.Description = update.Description
-	}
-
-	return merged, nil
-}
-
-// trimASCIIOrSpace trims string only when boundary spaces are present.
-func trimASCIIOrSpace(value string) string {
-	if value == "" {
-		return ""
-	}
-
-	if !isBoundarySpace(value[0]) && !isBoundarySpace(value[len(value)-1]) {
-		return value
-	}
-
-	return strings.TrimSpace(value)
-}
-
-// isBoundarySpace reports whether byte can be treated as ASCII boundary space.
-func isBoundarySpace(value byte) bool {
-	switch value {
-	case ' ', '\t', '\n', '\r', '\v', '\f':
-		return true
-	default:
-		return false
-	}
-}
-
-// isSupportedSeverity reports whether severity value is supported.
-func isSupportedSeverity(severity lint.Severity) bool {
-	return lint.IsSupportedSeverity(severity)
 }
 
 // sortRuleSpecs applies deterministic rule ordering for exports and listings.
@@ -594,7 +450,6 @@ func sortRuleSpecs(specs []lint.RuleSpec) {
 			if left.Module < right.Module {
 				return -1
 			}
-
 			return 1
 		}
 
@@ -602,7 +457,6 @@ func sortRuleSpecs(specs []lint.RuleSpec) {
 			if left.ID < right.ID {
 				return -1
 			}
-
 			return 1
 		}
 
@@ -617,7 +471,6 @@ func sortModuleSpecs(specs []lint.ModuleSpec) {
 			if left.ID < right.ID {
 				return -1
 			}
-
 			return 1
 		}
 
@@ -625,64 +478,9 @@ func sortModuleSpecs(specs []lint.ModuleSpec) {
 			if left.Name < right.Name {
 				return -1
 			}
-
 			return 1
 		}
 
 		return strings.Compare(left.Description, right.Description)
 	})
-}
-
-// isValidRuleID reports whether rule ID has stable dot-separated token form.
-func isValidRuleID(value string) bool {
-	if value == "" {
-		return false
-	}
-
-	if value[0] == '.' || value[len(value)-1] == '.' {
-		return false
-	}
-
-	segmentStart := 0
-	segmentCount := 0
-	for index := 0; index < len(value); index++ {
-		if value[index] != '.' {
-			continue
-		}
-
-		if !isValidIDToken(value[segmentStart:index]) {
-			return false
-		}
-
-		segmentCount++
-		segmentStart = index + 1
-	}
-
-	if !isValidIDToken(value[segmentStart:]) {
-		return false
-	}
-
-	segmentCount++
-	return segmentCount >= 2
-}
-
-// isValidModule reports whether module namespace token is valid.
-func isValidModule(value string) bool {
-	return lint.IsValidModuleToken(value)
-}
-
-// isValidCode reports whether short code token is valid.
-func isValidCode(value string) bool {
-	code, ok := lint.ParsePublicCode(value)
-	return ok && code != 0
-}
-
-// isValidScope reports whether scope token is valid.
-func isValidScope(value string) bool {
-	return lint.IsValidScopeToken(value)
-}
-
-// isValidIDToken reports whether token matches [A-Za-z][A-Za-z0-9_-]*.
-func isValidIDToken(value string) bool {
-	return lint.IsValidScopeToken(value)
 }

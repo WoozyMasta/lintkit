@@ -315,9 +315,10 @@ func TestRunDocModuleMetadata(t *testing.T) {
 	snapshot := lint.RegistrySnapshot{
 		Modules: []lint.ModuleSpec{
 			{
-				ID:          "module_alpha",
-				Name:        "Module Alpha",
-				Description: "Rules for module_alpha parser.",
+				ID:               "module_alpha",
+				Name:             "Module Alpha",
+				Description:      "Rules for module_alpha parser.",
+				DocumentationURL: "https://example.test/module",
 			},
 		},
 		Rules: []lint.RuleSpec{
@@ -330,6 +331,11 @@ func TestRunDocModuleMetadata(t *testing.T) {
 				Message:          "trailing comma",
 				Description:      "Warn when trailing comma is used.",
 				DefaultSeverity:  lint.SeverityWarning,
+				References: []lint.Reference{{
+					ID:    "language.trailing-comma",
+					URL:   "https://example.test/trailing-comma",
+					Title: "Trailing commas",
+				}},
 			},
 		},
 	}
@@ -361,6 +367,13 @@ func TestRunDocModuleMetadata(t *testing.T) {
 
 	if !strings.Contains(text, "> Rules for module_alpha parser.") {
 		t.Fatalf("missing module description: %q", text)
+	}
+	if !strings.Contains(text, "Documentation: `https://example.test/module`") {
+		t.Fatalf("missing module documentation URL: %q", text)
+	}
+	if !strings.Contains(text, "language.trailing-comma") ||
+		!strings.Contains(text, "Trailing commas") {
+		t.Fatalf("missing rule references: %q", text)
 	}
 
 	if !strings.Contains(text, "* Scope: `parse`") {

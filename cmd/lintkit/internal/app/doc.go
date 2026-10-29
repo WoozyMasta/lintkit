@@ -2,6 +2,8 @@
 // Copyright (c) 2026 WoozyMasta
 // Source: github.com/woozymasta/lintkit
 
+// Package app runs lintkit CLI workflows for provider collection,
+// snapshot rendering, documentation, and schema generation.
 package app
 
 import (
@@ -20,7 +22,7 @@ func (runner *Runner) RunDoc(
 	snapshot, err := registryio.ReadSnapshot(
 		inputPath,
 		runner.Stdin,
-		ErrEmptyStdinSnapshot,
+		errEmptyStdinSnapshot,
 	)
 	if err != nil {
 		return fmt.Errorf("read snapshot: %w", err)
@@ -35,10 +37,6 @@ func (runner *Runner) RunDoc(
 		ExampleFormat:       strings.ToLower(strings.TrimSpace(flags.Markdown.ExampleFormat)),
 		TOCMode:             strings.ToLower(strings.TrimSpace(flags.Markdown.TOCMode)),
 		WrapWidth:           flags.Markdown.WrapWidth,
-		FooterToolName:      strings.TrimSpace(flags.Markdown.FooterToolName),
-		FooterToolURL:       strings.TrimSpace(flags.Markdown.FooterToolURL),
-		FooterVersion:       strings.TrimSpace(flags.Markdown.FooterVersion),
-		FooterCommit:        strings.TrimSpace(flags.Markdown.FooterCommit),
 	})
 	if err != nil {
 		return err
@@ -51,7 +49,7 @@ func (runner *Runner) RunDoc(
 	outputPath = strings.TrimSpace(outputPath)
 	if flags.Check {
 		if outputPath == "" || outputPath == "-" {
-			return ErrCheckRequiresOutputPath
+			return errCheckRequiresOutputPath
 		}
 
 		return checkOutput(rendered, outputPath)

@@ -10,7 +10,6 @@ import (
 	"testing"
 
 	"github.com/woozymasta/lintkit/lint"
-	"github.com/woozymasta/lintkit/linting"
 )
 
 func TestSnapshotFromProviders(t *testing.T) {
@@ -30,33 +29,87 @@ func TestSnapshotFromProviders(t *testing.T) {
 	}
 }
 
-func TestRegisterProvidersNilEngine(t *testing.T) {
+func TestSnapshotFromProvidersMergesModuleDocumentationURL(t *testing.T) {
 	t.Parallel()
 
-	err := RegisterProviders(nil, testProvider{})
-	if !errors.Is(err, ErrNilEngine) {
-		t.Fatalf("RegisterProviders(nil) error=%v, want ErrNilEngine", err)
+	for _, order := range []string{"url-first", "url-last"} {
+		t.Run(order, func(t *testing.T) {
+			t.Parallel()
+
+			documentationProvider, err := lint.NewDiagnosticProvider(
+				lint.CodeCatalogConfig{
+					Module:                 "module_alpha",
+					CodePrefix:             "ALPHA",
+					ModuleDocumentationURL: "https://example.com/module",
+				},
+				[]lint.CodeSpec{{Code: 1, Name: "first-rule", Message: "First rule."}},
+				func(int) (lint.Code, lint.Diagnostic) {
+					return 1, lint.Diagnostic{}
+				},
+			)
+			if err != nil {
+				t.Fatalf("NewDiagnosticProvider(documentation) error: %v", err)
+			}
+
+			plainProvider, err := lint.NewDiagnosticProvider(
+				lint.CodeCatalogConfig{
+					Module:     "module_alpha",
+					CodePrefix: "ALPHA",
+				},
+				[]lint.CodeSpec{{Code: 2, Name: "second-rule", Message: "Second rule."}},
+				func(int) (lint.Code, lint.Diagnostic) {
+					return 2, lint.Diagnostic{}
+				},
+			)
+			if err != nil {
+				t.Fatalf("NewDiagnosticProvider(plain) error: %v", err)
+			}
+
+			providers := []lint.Provider{documentationProvider, plainProvider}
+			if order == "url-last" {
+				providers[0], providers[1] = providers[1], providers[0]
+			}
+
+			snapshot, err := SnapshotFromProviders(providers...)
+			if err != nil {
+				t.Fatalf("SnapshotFromProviders() error: %v", err)
+			}
+			if len(snapshot.Modules) != 1 ||
+				snapshot.Modules[0].DocumentationURL != "https://example.com/module" {
+				t.Fatalf("Snapshot().Modules=%+v, want shared module URL", snapshot.Modules)
+			}
+			if len(snapshot.Rules) != 2 {
+				t.Fatalf("Snapshot().Rules=%+v, want both provider rules", snapshot.Rules)
+			}
+		})
 	}
 }
 
-func TestRegisterProvidersNilProvider(t *testing.T) {
+func TestSnapshotFromProvidersRejectsNilProvider(t *testing.T) {
 	t.Parallel()
 
-	engine := linting.NewEngine()
-	err := RegisterProviders(engine, nil)
-	if !errors.Is(err, ErrNilProvider) {
-		t.Fatalf("RegisterProviders(nil provider) error=%v, want ErrNilProvider", err)
+	_, err := SnapshotFromProviders(nil)
+	if !errors.Is(err, lint.ErrNilRuleProvider) {
+		t.Fatalf("SnapshotFromProviders(nil provider) error=%v, want ErrNilRuleProvider", err)
 	}
 }
 
+// testProvider registers one test rule with the registry snapshot helper.
 type testProvider struct{}
 
-func (testProvider) RegisterRules(registrar lint.RuleRegistrar) error {
-	return registrar.Register(testRunner{})
+// Register contributes test module metadata and its runner.
+func (testProvider) Register(registrar lint.Registrar) error {
+	if err := registrar.RegisterModule(lint.ModuleSpec{ID: "test"}); err != nil {
+		return err
+	}
+
+	return registrar.RegisterRunners(testRunner{})
 }
 
+// testRunner provides stable metadata without producing findings.
 type testRunner struct{}
 
+// RuleSpec returns the test rule metadata.
 func (testRunner) RuleSpec() lint.RuleSpec {
 	return lint.RuleSpec{
 		ID:              "test.module.rule",
@@ -67,6 +120,7 @@ func (testRunner) RuleSpec() lint.RuleSpec {
 	}
 }
 
-func (testRunner) Check(_ context.Context, _ *lint.RunContext, _ lint.DiagnosticEmit) error {
+// Check is a no-op because snapshot creation does not execute rules.
+func (testRunner) Check(_ context.Context, _ *lint.RuleContext, _ lint.DiagnosticEmit) error {
 	return nil
 }

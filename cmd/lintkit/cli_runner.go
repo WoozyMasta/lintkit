@@ -5,9 +5,11 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"io"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"strings"
 	"time"
@@ -16,21 +18,26 @@ import (
 	"github.com/woozymasta/lintkit/cmd/lintkit/internal/app"
 )
 
-// cliRunner executes CLI operations with custom IO streams.
-type cliRunner struct {
-	app         *app.Runner
-	stdout      io.Writer
-	stderr      io.Writer
-	programName string
-}
-
 var (
-	Version    = "dev"
-	Commit     = "unknown"
-	BuildTime  time.Time
-	URL        = "https://github.com/woozymasta/lintkit"
+	// Version is the CLI version; linker flags replace the default for releases.
+	Version = "dev"
+	// Commit identifies the source revision used to build the CLI.
+	Commit = "unknown"
+	// BuildTime is the UTC build time, or zero when build metadata is absent.
+	BuildTime time.Time
+	// URL is the project page shown in CLI version information.
+	URL = "https://github.com/woozymasta/lintkit"
+	// _buildTime holds the linker-provided RFC3339 build time before parsing.
 	_buildTime string
 )
+
+// cliRunner executes CLI operations with custom IO streams.
+type cliRunner struct {
+	app         *app.Runner // Provides command execution and stream configuration.
+	stdout      io.Writer   // Receives help and successful command output.
+	stderr      io.Writer   // Receives errors and diagnostics.
+	programName string      // Names the command in parser-generated help.
+}
 
 func init() {
 	if _buildTime == "" {
@@ -45,6 +52,7 @@ func init() {
 	BuildTime = parsed.UTC()
 }
 
+// main runs the CLI with the process arguments and standard streams.
 func main() {
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
 }
@@ -65,12 +73,16 @@ func runWithIO(
 	if programName == "" {
 		programName = "lintkit"
 	}
+	// Propagate Ctrl+C cancellation to commands that support context shutdown.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
 
 	runner := &cliRunner{
 		app: &app.Runner{
-			Stdin:  stdin,
-			Stdout: stdout,
-			Stderr: stderr,
+			Context: ctx,
+			Stdin:   stdin,
+			Stdout:  stdout,
+			Stderr:  stderr,
 		},
 		stdout:      stdout,
 		stderr:      stderr,

@@ -149,7 +149,7 @@ func commandLongDescriptions() map[string]string {
 			"The snapshot is shared input for documentation and schema generation.",
 
 		"doc": "Generates a rule catalog from the registry snapshot, " +
-			" keeping project documentation in sync with the rules its providers expose.",
+			"keeping project documentation in sync with the rules its providers expose.",
 
 		"schema": "Generates a schema for lint policy files from the registry, " +
 			"so editors and CI can validate policies against the rules in the project.",

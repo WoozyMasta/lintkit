@@ -77,7 +77,7 @@ Generate shell completion
 
 Render documentation from registry snapshot
 
-Generates a rule catalog from the registry snapshot,  keeping project documentation in sync with the rules its providers expose.
+Generates a rule catalog from the registry snapshot, keeping project documentation in sync with the rules its providers expose.
 
 **Usage:** `lintkit [OPTIONS] doc [doc-OPTIONS]`
 
@@ -146,8 +146,8 @@ lintkit schema -s module -s code rules.snapshot.yaml docs/lint-policy.schema.jso
 
 |Option|Description|Required|
 |---|---|---|
-|`-f`, `--format`|Schema output format (inferred from output extension when omitted); choices: `json, yaml`|no|
-|`-s`, `--selector`|Selector enum kinds (repeatable); choices: `all, none, module, id, code`|no|
+|`-f`, `--format`|Infer schema format from extension; choices: `json, yaml`|no|
+|`-s`, `--selector`|Selector kinds; choices: `all, none, module, id, code`|no|
 
 #### Output Check
 
@@ -192,15 +192,13 @@ lintkit snapshot --include-lintkit-rules rules.snapshot.json
 
 |Option|Description|Default|Required|
 |---|---|---|---|
-|`-f`, `--format`|Snapshot output format (inferred from snapshot extension when omitted); choices: `json, yaml`||no|
-|`-r`, `--workdir`|Working directory for provider collection commands|`.`|no|
-|`-t`, `--temp-dir`|Directory for generated collector source (default: system temp)||no|
-|`-m`, `--module`|Go package import path with LintRulesProvider (repeatable)||no|
-|`-p`, `--scope`|Filter providers by rule scope tokens (repeatable)||no|
-|`-g`, `--stage`|Filter providers by stage tokens (repeatable); cannot be combined with --scope||no|
-|`-i`, `--include-lintkit-rules`|Include built-in lintkit rules in auto-discovery and snapshot output||no|
-|`--keep-collector`|Keep generated collector source file for diagnostics||no|
-|`-s`, `--soft-providers`|Allow duplicate provider rule conflicts and keep first registered rule||no|
+|`-f`, `--format`|Infer from extension; choices: `json, yaml`||no|
+|`-r`, `--workdir`|Provider collection working directory|`.`|no|
+|`-t`, `--temp-dir`|Generated collector directory (default: system temp)||no|
+|`-m`, `--module`|Provider import path or workdir-relative package path||no|
+|`-p`, `--scope`|Filter providers by scope||no|
+|`-i`, `--include-lintkit-rules`|Include built-in service diagnostics in the snapshot||no|
+|`-k`, `--keep-collector`|Keep generated collector source file for diagnostics||no|
 
 #### Output Check
 

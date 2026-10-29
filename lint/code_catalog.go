@@ -4,15 +4,12 @@
 
 package lint
 
-import (
-	"fmt"
-	"strings"
-)
+import "fmt"
 
 // CodeCatalogConfig stores code catalog behavior settings.
 type CodeCatalogConfig struct {
-	// ScopeDescriptions stores required scope documentation by scope token.
-	ScopeDescriptions map[Stage]string
+	// ScopeDescriptions stores optional documentation by scope token.
+	ScopeDescriptions map[string]string
 
 	// Module is required stable module namespace for rule IDs.
 	Module string
@@ -26,18 +23,30 @@ type CodeCatalogConfig struct {
 
 	// ModuleDescription is optional module-level documentation text.
 	ModuleDescription string
+
+	// ModuleDocumentationURL links to general module documentation.
+	ModuleDocumentationURL string
+
+	// FileKinds defines defaults inherited by rows with nil FileKinds.
+	FileKinds []FileKind
 }
 
 // CodeCatalog stores module-local stable code metadata helpers.
 type CodeCatalog struct {
-	// byCode stores code metadata rows by normalized code.
-	byCode map[Code]CodeSpec
+	// byCode stores final validated rule metadata by module-local code.
+	byCode map[Code]RuleSpec
+
+	// specByCode stores detached catalog rows by module-local code.
+	specByCode map[Code]CodeSpec
 
 	// codePrefix stores optional exported code prefix.
 	codePrefix string
 
 	// moduleDescription stores optional module-level documentation text.
 	moduleDescription string
+
+	// moduleDocumentationURL stores an optional general documentation address.
+	moduleDocumentationURL string
 
 	// moduleName stores optional module display name.
 	moduleName string
@@ -46,10 +55,13 @@ type CodeCatalog struct {
 	module string
 
 	// scopeDescriptions stores normalized scope descriptions by scope token.
-	scopeDescriptions map[Stage]string
+	scopeDescriptions map[string]string
 
 	// specs stores stable catalog rows in source order.
 	specs []CodeSpec
+
+	// rules stores final metadata in source order.
+	rules []RuleSpec
 }
 
 // NewCodeCatalog builds reusable catalog helper from config and code metadata.
@@ -62,39 +74,74 @@ func NewCodeCatalog(
 		return CodeCatalog{}, err
 	}
 
-	copiedSpecs := make([]CodeSpec, len(specs))
-	copy(copiedSpecs, specs)
-
-	byCode := make(map[Code]CodeSpec, len(copiedSpecs))
-
-	for index := range copiedSpecs {
-		code := copiedSpecs[index].Code
-		if code == 0 {
-			continue
-		}
-
-		byCode[code] = copiedSpecs[index]
+	copiedSpecs, err := cloneCodeSpecs(specs)
+	if err != nil {
+		return CodeCatalog{}, err
 	}
 
 	if err := validateCodeCatalogSpecs(normalizedConfig, copiedSpecs); err != nil {
 		return CodeCatalog{}, err
 	}
 
+	byCode := make(map[Code]RuleSpec, len(copiedSpecs))
+	specByCode := make(map[Code]CodeSpec, len(copiedSpecs))
+	rules := make([]RuleSpec, 0, len(copiedSpecs))
+	seenIDs := make(map[string]struct{}, len(copiedSpecs))
+	seenCodes := make(map[string]struct{}, len(copiedSpecs))
+
+	for index := range copiedSpecs {
+		rule, err := codeSpecToRule(normalizedConfig, copiedSpecs[index])
+		if err != nil {
+			return CodeCatalog{}, fmt.Errorf("spec[%d]: %w", index, err)
+		}
+
+		if _, exists := seenIDs[rule.ID]; exists {
+			return CodeCatalog{}, fmt.Errorf(
+				"%w: duplicate rule id %q",
+				ErrInvalidCodeCatalogConfig,
+				rule.ID,
+			)
+		}
+
+		seenIDs[rule.ID] = struct{}{}
+
+		if rule.Code != "" {
+			if _, exists := seenCodes[rule.Code]; exists {
+				return CodeCatalog{}, fmt.Errorf(
+					"%w: duplicate public code %q",
+					ErrInvalidCodeCatalogConfig,
+					rule.Code,
+				)
+			}
+
+			seenCodes[rule.Code] = struct{}{}
+		}
+
+		byCode[copiedSpecs[index].Code] = rule
+		specByCode[copiedSpecs[index].Code] = copiedSpecs[index]
+		rules = append(rules, rule)
+	}
+
 	return CodeCatalog{
-		byCode:            byCode,
-		codePrefix:        normalizedConfig.CodePrefix,
-		module:            normalizedConfig.Module,
-		moduleName:        normalizedConfig.ModuleName,
-		moduleDescription: normalizedConfig.ModuleDescription,
-		scopeDescriptions: normalizedConfig.ScopeDescriptions,
-		specs:             copiedSpecs,
+		byCode:                 byCode,
+		specByCode:             specByCode,
+		codePrefix:             normalizedConfig.CodePrefix,
+		module:                 normalizedConfig.Module,
+		moduleName:             normalizedConfig.ModuleName,
+		moduleDescription:      normalizedConfig.ModuleDescription,
+		moduleDocumentationURL: normalizedConfig.ModuleDocumentationURL,
+		scopeDescriptions:      normalizedConfig.ScopeDescriptions,
+		specs:                  copiedSpecs,
+		rules:                  rules,
 	}, nil
 }
 
 // CodeSpecs returns stable code metadata rows copy.
 func (catalog CodeCatalog) CodeSpecs() []CodeSpec {
-	out := make([]CodeSpec, len(catalog.specs))
-	copy(out, catalog.specs)
+	out, err := cloneCodeSpecs(catalog.specs)
+	if err != nil {
+		return nil
+	}
 
 	return out
 }
@@ -105,8 +152,13 @@ func (catalog CodeCatalog) ByCode(code Code) (CodeSpec, bool) {
 		return CodeSpec{}, false
 	}
 
-	spec, ok := catalog.byCode[code]
-	return spec, ok
+	spec, ok := catalog.specByCode[code]
+	if !ok {
+		return CodeSpec{}, false
+	}
+
+	spec, err := cloneOneCodeSpec(spec)
+	return spec, err == nil
 }
 
 // RuleID returns stable global rule ID mapped from module-local code.
@@ -120,89 +172,53 @@ func (catalog CodeCatalog) RuleID(code Code) (string, error) {
 		return "", fmt.Errorf("%w: %d", ErrUnknownCodeCatalogCode, code)
 	}
 
-	return BuildRuleID(
-		catalog.module,
-		spec.Stage,
-		spec.Message,
-		code,
-	), nil
+	return spec.ID, nil
 }
 
-// RuleSpec converts one code metadata row into lint rule metadata.
-func (catalog CodeCatalog) RuleSpec(spec CodeSpec) RuleSpec {
-	ruleID := BuildRuleID(
-		catalog.module,
-		spec.Stage,
-		spec.Message,
-		spec.Code,
-	)
-
-	base := RuleSpec{
-		ID:               ruleID,
-		Module:           catalog.module,
-		Scope:            strings.TrimSpace(string(spec.Stage)),
-		ScopeDescription: catalog.scopeDescription(spec.Stage),
-		Code:             catalog.PublicCode(spec.Code),
-		Message:          strings.TrimSpace(spec.Message),
-		Description:      spec.Description,
-		DefaultSeverity:  spec.Severity,
-		DefaultEnabled:   cloneBool(spec.Enabled),
-		DefaultOptions:   spec.Options,
+// Rule returns final validated metadata for a module-local code.
+func (catalog CodeCatalog) Rule(code Code) (RuleSpec, bool) {
+	spec, ok := catalog.byCode[code]
+	if !ok {
+		return RuleSpec{}, false
 	}
 
-	return mergeCodeRuleOverride(base, spec.Rule)
+	copySpec, err := CloneRuleSpec(spec)
+	return copySpec, err == nil
 }
 
 // ModuleSpec returns catalog module metadata descriptor.
 func (catalog CodeCatalog) ModuleSpec() ModuleSpec {
 	return ModuleSpec{
-		ID:          catalog.module,
-		Name:        catalog.moduleName,
-		Description: catalog.moduleDescription,
+		ID:               catalog.module,
+		Name:             catalog.moduleName,
+		Description:      catalog.moduleDescription,
+		DocumentationURL: catalog.moduleDocumentationURL,
 	}
 }
 
-// PublicCode returns exported code token with optional catalog prefix.
-func (catalog CodeCatalog) PublicCode(code Code) string {
-	return applyCodePrefix(catalog.codePrefix, code)
+// PublicCode returns the canonical public code for a registered local code.
+func (catalog CodeCatalog) PublicCode(code Code) (string, error) {
+	spec, ok := catalog.byCode[code]
+	if !ok {
+		return "", fmt.Errorf("%w: %d", ErrUnknownCodeCatalogCode, code)
+	}
+
+	return spec.Code, nil
 }
 
 // RuleSpecs returns deterministic lint rule specs from all catalog rows.
 func (catalog CodeCatalog) RuleSpecs() []RuleSpec {
-	specs := make([]RuleSpec, 0, len(catalog.specs))
+	specs := make([]RuleSpec, len(catalog.rules))
+	for index := range catalog.rules {
+		copySpec, err := CloneRuleSpec(catalog.rules[index])
+		if err != nil {
+			return nil
+		}
 
-	for index := range catalog.specs {
-		specs = append(specs, catalog.RuleSpec(catalog.specs[index]))
+		specs[index] = copySpec
 	}
 
 	return specs
-}
-
-// NewCodeCatalogProvider builds catalog provider from CodeCatalog helper.
-func NewCodeCatalogProvider[ItemDiagnostic any](
-	runValueKey string,
-	catalog CodeCatalog,
-	diagnosticToLint func(item ItemDiagnostic) Diagnostic,
-) (CatalogProvider[CodeSpec, ItemDiagnostic, Code], error) {
-	provider, err := NewCatalogProvider(
-		runValueKey,
-		catalog.CodeSpecs(),
-		catalog.RuleSpec,
-		func(spec CodeSpec) Code {
-			return spec.Code
-		},
-		diagnosticToLint,
-	)
-	if err != nil {
-		return CatalogProvider[CodeSpec, ItemDiagnostic, Code]{}, err
-	}
-
-	module := catalog.ModuleSpec()
-	if strings.TrimSpace(module.ID) != "" {
-		provider.module = &module
-	}
-
-	return provider, nil
 }
 
 // cloneBool returns detached bool pointer copy.
@@ -213,40 +229,4 @@ func cloneBool(value *bool) *bool {
 
 	out := *value
 	return &out
-}
-
-// mergeCodeRuleOverride merges narrow catalog override fields into rule spec.
-func mergeCodeRuleOverride(base RuleSpec, override *CodeRuleOverride) RuleSpec {
-	if override == nil {
-		return base
-	}
-
-	out := base
-	item := *override
-
-	if strings.TrimSpace(item.ID) != "" {
-		out.ID = strings.TrimSpace(item.ID)
-	}
-
-	if strings.TrimSpace(item.Scope) != "" {
-		out.Scope = strings.TrimSpace(item.Scope)
-	}
-
-	if strings.TrimSpace(item.ScopeDescription) != "" {
-		out.ScopeDescription = strings.TrimSpace(item.ScopeDescription)
-	}
-
-	if strings.TrimSpace(item.Code) != "" {
-		out.Code = strings.TrimSpace(item.Code)
-	}
-
-	if len(item.FileKinds) > 0 {
-		out.FileKinds = NormalizeFileKinds(item.FileKinds)
-	}
-
-	if item.Deprecated {
-		out.Deprecated = true
-	}
-
-	return out
 }

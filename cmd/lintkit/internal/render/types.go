@@ -20,18 +20,6 @@ type View struct {
 	// ExampleContent is optional rendered policy example payload.
 	ExampleContent string
 
-	// FooterToolName is footer tool label.
-	FooterToolName string
-
-	// FooterToolURL is footer tool project URL.
-	FooterToolURL string
-
-	// FooterVersion is footer build version.
-	FooterVersion string
-
-	// FooterCommit is footer git revision.
-	FooterCommit string
-
 	// Rules is flat deterministic rules list used by templates.
 	Rules []lint.RuleSpec
 
@@ -58,6 +46,9 @@ type Module struct {
 
 	// Description is optional module-level documentation text.
 	Description string
+
+	// DocumentationURL is an optional literal module documentation address.
+	DocumentationURL string
 
 	// Scopes is ordered module scope groups.
 	Scopes []Scope
@@ -103,18 +94,6 @@ type Options struct {
 
 	// TOCMode controls TOC behavior ("auto", "always", or "off").
 	TOCMode string
-
-	// FooterToolName is footer tool label.
-	FooterToolName string
-
-	// FooterToolURL is footer tool project URL.
-	FooterToolURL string
-
-	// FooterVersion is footer build version.
-	FooterVersion string
-
-	// FooterCommit is footer git revision.
-	FooterCommit string
 
 	// WrapWidth controls markdown plain text wrapping width.
 	WrapWidth int

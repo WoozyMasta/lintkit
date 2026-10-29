@@ -61,6 +61,7 @@ func templateHTMLRichText(value string) string {
 				inList = true
 			}
 
+			// Supported ordered markers render as the same unordered HTML list.
 			out.WriteString("<li>")
 			out.WriteString(renderInlineCodeHTML(itemText))
 			out.WriteString("</li>")
@@ -109,6 +110,7 @@ func renderInlineCodeHTML(value string) string {
 		return ""
 	}
 
+	// Unmatched backticks stay literal instead of producing unbalanced HTML.
 	if strings.Count(value, "`")%2 != 0 {
 		return html.EscapeString(value)
 	}

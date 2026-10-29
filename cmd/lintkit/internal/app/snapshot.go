@@ -17,13 +17,16 @@ func (runner *Runner) RunSnapshot(
 	providerFlags ProviderCollectOptions,
 	flags SnapshotCommandOptions,
 ) error {
-	snapshot, err := collectRegistrySnapshot(providerFlags)
+	snapshot, err := collectRegistrySnapshot(runner.Context, providerFlags)
 	if err != nil {
 		return err
 	}
 
 	if serviceDiagnosticsEnabled(flags) {
-		snapshot = linting.AppendServiceRules(snapshot)
+		snapshot, err = linting.AppendServiceRules(snapshot)
+		if err != nil {
+			return fmt.Errorf("append service diagnostics: %w", err)
+		}
 	}
 
 	outputPath = strings.TrimSpace(outputPath)
@@ -38,7 +41,7 @@ func (runner *Runner) RunSnapshot(
 
 	if flags.Check {
 		if outputPath == "" || outputPath == "-" {
-			return ErrCheckRequiresOutputPath
+			return errCheckRequiresOutputPath
 		}
 
 		return checkOutput(rendered, outputPath)
@@ -57,5 +60,6 @@ func (runner *Runner) RunSnapshot(
 	}
 
 	_, _ = fmt.Fprintf(runner.Stderr, "written %s (%d bytes)\n", outputPath, len(rendered))
+
 	return nil
 }

@@ -44,8 +44,10 @@ func normalizeTOCMode(value string) string {
 	switch strings.ToLower(strings.TrimSpace(value)) {
 	case "always":
 		return "always"
+
 	case "off":
 		return "off"
+
 	default:
 		return "auto"
 	}
@@ -94,6 +96,7 @@ func wrapParagraph(value string, width int) []string {
 				lines = append(lines, current)
 			}
 
+			// Keep the last chunk open so the next word can share its remaining width.
 			chunks := chunkByRuneWidth(word, width)
 			lines = append(lines, chunks[:len(chunks)-1]...)
 			current = chunks[len(chunks)-1]

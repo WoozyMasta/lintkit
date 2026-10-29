@@ -6,6 +6,7 @@ package lint
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -17,6 +18,17 @@ func validateCodeCatalogSpecs(
 	seenCodes := make(map[Code]int, len(specs))
 
 	for index := range specs {
+		name := strings.TrimSpace(specs[index].Name)
+
+		if name != "" && !isValidScopeToken(name) {
+			return fmt.Errorf(
+				"%w: spec[%d] has invalid name token %q",
+				ErrInvalidCodeCatalogConfig,
+				index,
+				name,
+			)
+		}
+
 		if specs[index].Code == 0 {
 			return fmt.Errorf(
 				"%w: spec[%d] code is required",
@@ -45,7 +57,28 @@ func validateCodeCatalogSpecs(
 			)
 		}
 
-		scope := strings.TrimSpace(string(specs[index].Stage))
+		scope := strings.TrimSpace(specs[index].Scope)
+		if specs[index].ID == "" && specs[index].Name == "" {
+			return fmt.Errorf(
+				"%w: spec[%d] requires a stable name or full id",
+				ErrInvalidCodeCatalogConfig,
+				index,
+			)
+		}
+
+		if specs[index].ID != "" && specs[index].Name != "" {
+			wantID := buildCatalogRuleID(config.Module, scope, specs[index].Name)
+			if strings.TrimSpace(specs[index].ID) != wantID {
+				return fmt.Errorf(
+					"%w: spec[%d] id %q conflicts with name-derived id %q",
+					ErrInvalidCodeCatalogConfig,
+					index,
+					specs[index].ID,
+					wantID,
+				)
+			}
+		}
+
 		if scope == "" {
 			continue
 		}
@@ -58,20 +91,10 @@ func validateCodeCatalogSpecs(
 				scope,
 			)
 		}
-
-		description, ok := config.ScopeDescriptions[Stage(scope)]
-		if !ok || strings.TrimSpace(description) == "" {
-			return fmt.Errorf(
-				"%w: spec[%d] scope %q requires scope description",
-				ErrInvalidCodeCatalogConfig,
-				index,
-				scope,
-			)
-		}
 	}
 
 	for scope := range config.ScopeDescriptions {
-		normalized := strings.TrimSpace(string(scope))
+		normalized := strings.TrimSpace(scope)
 		if normalized == "" {
 			return fmt.Errorf(
 				"%w: empty scope description key",
@@ -98,7 +121,27 @@ func normalizeCodeCatalogConfig(config CodeCatalogConfig) (CodeCatalogConfig, er
 	out.CodePrefix = normalizeCodePrefix(out.CodePrefix)
 	out.ModuleName = strings.TrimSpace(out.ModuleName)
 	out.ModuleDescription = strings.TrimSpace(out.ModuleDescription)
-	out.ScopeDescriptions = normalizeScopeDescriptions(out.ScopeDescriptions)
+	out.ModuleDocumentationURL = strings.TrimSpace(out.ModuleDocumentationURL)
+
+	if hasControlCharacters(out.ModuleDocumentationURL) {
+		return CodeCatalogConfig{}, fmt.Errorf(
+			"%w: module documentation url has control characters",
+			ErrInvalidCodeCatalogConfig,
+		)
+	}
+
+	scopeDescriptions, err := normalizeScopeDescriptions(out.ScopeDescriptions)
+	if err != nil {
+		return CodeCatalogConfig{}, err
+	}
+
+	out.ScopeDescriptions = scopeDescriptions
+	if out.FileKinds != nil {
+		out.FileKinds = NormalizeFileKinds(out.FileKinds)
+		if out.FileKinds == nil {
+			out.FileKinds = []FileKind{}
+		}
+	}
 
 	if out.Module == "" {
 		return CodeCatalogConfig{}, fmt.Errorf(
@@ -135,35 +178,122 @@ func normalizeCodeCatalogConfig(config CodeCatalogConfig) (CodeCatalogConfig, er
 
 // normalizeScopeDescriptions validates and normalizes scope descriptions map.
 func normalizeScopeDescriptions(
-	value map[Stage]string,
-) map[Stage]string {
+	value map[string]string,
+) (map[string]string, error) {
 	if len(value) == 0 {
-		return nil
+		return nil, nil
 	}
 
-	out := make(map[Stage]string, len(value))
+	out := make(map[string]string, len(value))
 	for key, description := range value {
-		normalizedKey := Stage(strings.TrimSpace(string(key)))
+		normalizedKey := strings.TrimSpace(key)
 		if normalizedKey == "" {
-			continue
+			return nil, fmt.Errorf("%w: empty scope description key", ErrInvalidCodeCatalogConfig)
+		}
+		if _, exists := out[normalizedKey]; exists {
+			return nil, fmt.Errorf("%w: duplicate normalized scope key %q", ErrInvalidCodeCatalogConfig, normalizedKey)
 		}
 
 		out[normalizedKey] = strings.TrimSpace(description)
 	}
 
-	if len(out) == 0 {
-		return nil
-	}
-
-	return out
+	return out, nil
 }
 
-// scopeDescription returns scope documentation text for stage token.
-func (catalog CodeCatalog) scopeDescription(stage Stage) string {
-	normalized := Stage(strings.TrimSpace(string(stage)))
-	if normalized == "" || len(catalog.scopeDescriptions) == 0 {
-		return ""
+// cloneCodeSpecs returns detached catalog rows.
+func cloneCodeSpecs(specs []CodeSpec) ([]CodeSpec, error) {
+	if specs == nil {
+		return nil, nil
 	}
 
-	return strings.TrimSpace(catalog.scopeDescriptions[normalized])
+	out := make([]CodeSpec, len(specs))
+	for index := range specs {
+		cloned, err := cloneOneCodeSpec(specs[index])
+		if err != nil {
+			return nil, fmt.Errorf("spec[%d]: %w", index, err)
+		}
+
+		out[index] = cloned
+	}
+
+	return out, nil
+}
+
+// cloneOneCodeSpec detaches mutable row data from its caller.
+func cloneOneCodeSpec(spec CodeSpec) (CodeSpec, error) {
+	out := spec
+	out.Enabled = cloneBool(spec.Enabled)
+	if len(spec.References) > 0 {
+		out.References = slices.Clone(spec.References)
+	}
+	if spec.FileKinds != nil {
+		out.FileKinds = append([]FileKind{}, spec.FileKinds...)
+	}
+	if spec.Options != nil {
+		options, err := CloneOptions(spec.Options)
+		if err != nil {
+			return CodeSpec{}, err
+		}
+
+		out.Options = options
+	}
+
+	return out, nil
+}
+
+// codeSpecToRule builds and validates the final rule metadata for one row.
+func codeSpecToRule(config CodeCatalogConfig, spec CodeSpec) (RuleSpec, error) {
+	scope := strings.TrimSpace(spec.Scope)
+
+	name := strings.TrimSpace(spec.Name)
+	id := strings.TrimSpace(spec.ID)
+	if id == "" {
+		id = buildCatalogRuleID(config.Module, scope, name)
+	}
+
+	scopeDescription := strings.TrimSpace(spec.ScopeDescription)
+	if scopeDescription == "" {
+		scopeDescription = strings.TrimSpace(config.ScopeDescriptions[scope])
+	}
+
+	publicCode := strings.TrimSpace(spec.PublicCode)
+	if publicCode == "" {
+		publicCode = applyCodePrefix(config.CodePrefix, spec.Code)
+	}
+
+	fileKinds := config.FileKinds
+	if spec.FileKinds != nil {
+		fileKinds = spec.FileKinds
+	}
+
+	rule := RuleSpec{
+		ID:               id,
+		Module:           config.Module,
+		Scope:            scope,
+		ScopeDescription: scopeDescription,
+		Code:             publicCode,
+		Message:          strings.TrimSpace(spec.Message),
+		Description:      strings.TrimSpace(spec.Description),
+		References:       spec.References,
+		DefaultSeverity:  spec.Severity,
+		DefaultEnabled:   spec.Enabled,
+		DefaultOptions:   spec.Options,
+		FileKinds:        fileKinds,
+		Deprecated:       spec.Deprecated,
+	}
+
+	return CloneRuleSpec(rule)
+}
+
+// buildCatalogRuleID combines validated module, scope and stable name tokens.
+func buildCatalogRuleID(module string, scope string, name string) string {
+	parts := []string{strings.TrimSpace(module)}
+	if scope = strings.TrimSpace(scope); scope != "" {
+		parts = append(parts, scope)
+	}
+	if name = strings.TrimSpace(name); name != "" {
+		parts = append(parts, name)
+	}
+
+	return strings.Join(parts, ".")
 }

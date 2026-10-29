@@ -5,7 +5,6 @@
 package lint
 
 import (
-	"context"
 	"errors"
 	"testing"
 )
@@ -106,7 +105,7 @@ func TestNewCodeCatalogRejectsZeroCode(t *testing.T) {
 		Module:     "alpha",
 		CodePrefix: "ALPHA",
 	}, []CodeSpec{
-		WarningCodeSpec(0, "parse", "missing code"),
+		WarningCodeSpec(0, "parse", "missing-code", "missing code"),
 	})
 	if !errors.Is(err, ErrInvalidCodeCatalogConfig) {
 		t.Fatalf("NewCodeCatalog() error=%v, want ErrInvalidCodeCatalogConfig", err)
@@ -119,12 +118,12 @@ func TestNewCodeCatalogRejectsDuplicateCode(t *testing.T) {
 	_, err := NewCodeCatalog(CodeCatalogConfig{
 		Module:     "alpha",
 		CodePrefix: "ALPHA",
-		ScopeDescriptions: map[Stage]string{
+		ScopeDescriptions: map[string]string{
 			"parse": "Parser diagnostics.",
 		},
 	}, []CodeSpec{
-		WarningCodeSpec(2001, "parse", "first"),
-		WarningCodeSpec(2001, "parse", "second"),
+		WarningCodeSpec(2001, "parse", "first", "first"),
+		WarningCodeSpec(2001, "parse", "second", "second"),
 	})
 	if !errors.Is(err, ErrInvalidCodeCatalogConfig) {
 		t.Fatalf("NewCodeCatalog() error=%v, want ErrInvalidCodeCatalogConfig", err)
@@ -135,11 +134,11 @@ func TestCodeCatalogByCodeAndCopy(t *testing.T) {
 	catalog, err := NewCodeCatalog(CodeCatalogConfig{
 		Module:     "alpha",
 		CodePrefix: "ALPHA",
-		ScopeDescriptions: map[Stage]string{
+		ScopeDescriptions: map[string]string{
 			"parse": "Parser diagnostics.",
 		},
 	}, []CodeSpec{
-		ErrorCodeSpec(2001, "parse", "unexpected token"),
+		ErrorCodeSpec(2001, "parse", "unexpected-token", "unexpected token"),
 	})
 	if err != nil {
 		t.Fatalf("NewCodeCatalog() error: %v", err)
@@ -170,6 +169,66 @@ func TestCodeCatalogByCodeAndCopy(t *testing.T) {
 	}
 }
 
+func TestCodeCatalogPropagatesReferences(t *testing.T) {
+	t.Parallel()
+
+	inputReferences := []Reference{
+		{ID: "  language.basics  ", Title: "  Language basics  "},
+		{URL: "  https://example.com/rule  "},
+	}
+	catalog, err := NewCodeCatalog(
+		CodeCatalogConfig{
+			Module:     "alpha",
+			CodePrefix: "ALPHA",
+		},
+		[]CodeSpec{{
+			Code:       2001,
+			Name:       "rule",
+			Message:    "rule",
+			References: inputReferences,
+		}},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	rules := catalog.RuleSpecs()
+	if len(rules) != 1 || len(rules[0].References) != 2 {
+		t.Fatalf("RuleSpecs()=%+v, references were not preserved", rules)
+	}
+
+	if rules[0].References[0] != (Reference{ID: "language.basics", Title: "Language basics"}) ||
+		rules[0].References[1] != (Reference{URL: "https://example.com/rule"}) {
+		t.Fatalf("RuleSpecs().References=%+v, want normalized references", rules[0].References)
+	}
+
+	inputReferences[0].ID = "mutated input"
+	raw, ok := catalog.ByCode(2001)
+	if !ok || raw.References[0].ID != "  language.basics  " {
+		t.Fatalf("ByCode() raw references=%+v, want copied declaration", raw.References)
+	}
+	raw.References[0].ID = "mutated ByCode output"
+
+	declarations := catalog.CodeSpecs()
+	if declarations[0].References[0].ID != "  language.basics  " {
+		t.Fatalf("CodeSpecs() references=%+v, want copied declaration", declarations[0].References)
+	}
+	declarations[0].References[0].ID = "mutated CodeSpecs output"
+
+	rules[0].References[0].ID = "mutated output"
+	again, ok := catalog.Rule(2001)
+	if !ok || again.References[0].ID != "language.basics" {
+		t.Fatalf("catalog references changed through caller data: %+v", again.References)
+	}
+
+	ruleSpecs := catalog.RuleSpecs()
+	ruleSpecs[0].References[0].ID = "mutated RuleSpecs output"
+	again, ok = catalog.Rule(2001)
+	if !ok || again.References[0].ID != "language.basics" {
+		t.Fatalf("catalog references changed through RuleSpecs(): %+v", again.References)
+	}
+}
+
 func TestCodeCatalogWithPrefixExportsPrefixedCodes(t *testing.T) {
 	t.Parallel()
 
@@ -177,17 +236,20 @@ func TestCodeCatalogWithPrefixExportsPrefixedCodes(t *testing.T) {
 		CodeCatalogConfig{
 			Module:     "rvcfg",
 			CodePrefix: "RVCFG",
-			ScopeDescriptions: map[Stage]string{
+			ScopeDescriptions: map[string]string{
 				"parse": "Parser diagnostics.",
 			},
 		},
-		[]CodeSpec{ErrorCodeSpec(2001, "parse", "unexpected token")},
+		[]CodeSpec{ErrorCodeSpec(2001, "parse", "unexpected-token", "unexpected token")},
 	)
 	if err != nil {
 		t.Fatalf("NewCodeCatalog() error: %v", err)
 	}
 
-	spec := catalog.RuleSpec(ErrorCodeSpec(2001, "parse", "unexpected token"))
+	spec, ok := catalog.Rule(2001)
+	if !ok {
+		t.Fatal("Rule(2001) not found")
+	}
 	if spec.Code != "RVCFG2001" {
 		t.Fatalf("RuleSpec().Code=%q, want RVCFG2001", spec.Code)
 	}
@@ -202,10 +264,11 @@ func TestCodeCatalogModuleSpec(t *testing.T) {
 
 	catalog, err := NewCodeCatalog(
 		CodeCatalogConfig{
-			Module:            "module_alpha",
-			CodePrefix:        "ALPHA",
-			ModuleName:        "Module Alpha",
-			ModuleDescription: "Rules for module_alpha.",
+			Module:                 "module_alpha",
+			CodePrefix:             "ALPHA",
+			ModuleName:             "Module Alpha",
+			ModuleDescription:      "Rules for module_alpha.",
+			ModuleDocumentationURL: "  https://example.com/module  ",
 		},
 		nil,
 	)
@@ -228,17 +291,20 @@ func TestCodeCatalogModuleSpec(t *testing.T) {
 			module.Description,
 		)
 	}
+	if module.DocumentationURL != "https://example.com/module" {
+		t.Fatalf("ModuleSpec().DocumentationURL=%q, want trimmed URL", module.DocumentationURL)
+	}
 }
 
 func TestCodeCatalogRuleID(t *testing.T) {
 	catalog, err := NewCodeCatalog(CodeCatalogConfig{
 		Module:     "alpha",
 		CodePrefix: "ALPHA",
-		ScopeDescriptions: map[Stage]string{
+		ScopeDescriptions: map[string]string{
 			"parse": "Parser diagnostics.",
 		},
 	}, []CodeSpec{
-		ErrorCodeSpec(2001, "parse", "unexpected token"),
+		ErrorCodeSpec(2001, "parse", "unexpected-token", "unexpected token"),
 	})
 	if err != nil {
 		t.Fatalf("NewCodeCatalog() error: %v", err)
@@ -253,25 +319,78 @@ func TestCodeCatalogRuleID(t *testing.T) {
 		t.Fatalf("RuleID(2001)=%q, want alpha.parse.unexpected-token", got)
 	}
 
+	publicCode, err := catalog.PublicCode(2001)
+	if err != nil || publicCode != "ALPHA2001" {
+		t.Fatalf("PublicCode(2001)=%q, %v; want ALPHA2001", publicCode, err)
+	}
+
 	_, err = catalog.RuleID(9999)
 	if !errors.Is(err, ErrUnknownCodeCatalogCode) {
 		t.Fatalf("RuleID(9999) error=%v, want ErrUnknownCodeCatalogCode", err)
 	}
 }
 
-func TestCodeCatalogRuleSpec(t *testing.T) {
-	spec := WarningCodeSpec(2020, "parse", "rule 2020")
-	spec.Rule = &CodeRuleOverride{
-		FileKinds:  []FileKind{"alpha.cfg", "beta.cfg"},
-		Deprecated: true,
+func TestCodeCatalogPublicCodeOverridesAndDefaultFileKinds(t *testing.T) {
+	catalog, err := NewCodeCatalog(CodeCatalogConfig{
+		Module:     "parser",
+		CodePrefix: "PARSER",
+		FileKinds:  []FileKind{"source.cfg"},
+	}, []CodeSpec{
+		{
+			Code:       1001,
+			Name:       "first-rule",
+			PublicCode: "A1001",
+			Message:    "first",
+		},
+		{
+			Code:       1002,
+			Name:       "second-rule",
+			PublicCode: "B1001",
+			Message:    "second",
+			FileKinds:  []FileKind{},
+		},
+	})
+	if err != nil {
+		t.Fatalf("NewCodeCatalog() error: %v", err)
 	}
+
+	first, _ := catalog.Rule(1001)
+	second, _ := catalog.Rule(1002)
+	if first.Code != "A1001" || len(first.FileKinds) != 1 || first.FileKinds[0] != "source.cfg" {
+		t.Fatalf("first rule=%+v", first)
+	}
+	if second.Code != "B1001" || len(second.FileKinds) != 0 {
+		t.Fatalf("second rule=%+v", second)
+	}
+	if code, err := catalog.PublicCode(9999); !errors.Is(err, ErrUnknownCodeCatalogCode) || code != "" {
+		t.Fatalf("PublicCode(unknown)=%q, %v", code, err)
+	}
+}
+
+func TestCodeCatalogRejectsDuplicateFinalPublicCode(t *testing.T) {
+	_, err := NewCodeCatalog(
+		CodeCatalogConfig{Module: "parser", CodePrefix: "PARSER"},
+		[]CodeSpec{
+			{Code: 1001, Name: "first-rule", PublicCode: "SHARED1001", Message: "first"},
+			{Code: 1002, Name: "second-rule", PublicCode: "SHARED1001", Message: "second"},
+		},
+	)
+	if !errors.Is(err, ErrInvalidCodeCatalogConfig) {
+		t.Fatalf("NewCodeCatalog() error=%v, want ErrInvalidCodeCatalogConfig", err)
+	}
+}
+
+func TestCodeCatalogRuleSpec(t *testing.T) {
+	spec := WarningCodeSpec(2020, "parse", "rule-2020", "rule 2020")
+	spec.FileKinds = []FileKind{"alpha.cfg", "beta.cfg"}
+	spec.Deprecated = true
 	enabled := false
 	spec.Enabled = &enabled
 	spec.Options = map[string]any{"mode": "strict"}
 	catalog, err := NewCodeCatalog(CodeCatalogConfig{
 		Module:     "alpha",
 		CodePrefix: "ALPHA",
-		ScopeDescriptions: map[Stage]string{
+		ScopeDescriptions: map[string]string{
 			"parse": "Parser diagnostics.",
 		},
 	}, []CodeSpec{spec})
@@ -279,7 +398,10 @@ func TestCodeCatalogRuleSpec(t *testing.T) {
 		t.Fatalf("NewCodeCatalog() error: %v", err)
 	}
 
-	ruleSpec := catalog.RuleSpec(spec)
+	ruleSpec, ok := catalog.Rule(spec.Code)
+	if !ok {
+		t.Fatal("Rule(2020) not found")
+	}
 	if ruleSpec.ID != "alpha.parse.rule-2020" {
 		t.Fatalf("RuleSpec().ID=%q, want alpha.parse.rule-2020", ruleSpec.ID)
 	}
@@ -317,13 +439,12 @@ func TestCodeCatalogRuleSpec(t *testing.T) {
 func TestCodeCatalogRuleSpecOverride(t *testing.T) {
 	t.Parallel()
 
-	spec := WarningCodeSpec(2021, "parse", "base title")
+	spec := WarningCodeSpec(2021, "parse", "base-title", "base title")
 	spec.Description = "override description"
-	spec.Rule = &CodeRuleOverride{}
 	catalog, err := NewCodeCatalog(CodeCatalogConfig{
 		Module:     "alpha",
 		CodePrefix: "ALPHA",
-		ScopeDescriptions: map[Stage]string{
+		ScopeDescriptions: map[string]string{
 			"parse": "Parser diagnostics.",
 		},
 	}, []CodeSpec{spec})
@@ -331,7 +452,10 @@ func TestCodeCatalogRuleSpecOverride(t *testing.T) {
 		t.Fatalf("NewCodeCatalog() error: %v", err)
 	}
 
-	ruleSpec := catalog.RuleSpec(spec)
+	ruleSpec, ok := catalog.Rule(spec.Code)
+	if !ok {
+		t.Fatal("Rule(2021) not found")
+	}
 	if ruleSpec.Description != "override description" {
 		t.Fatalf(
 			"RuleSpec().Description=%q, want override description",
@@ -344,12 +468,12 @@ func TestCodeCatalogRuleSpecs(t *testing.T) {
 	catalog, err := NewCodeCatalog(CodeCatalogConfig{
 		Module:     "alpha",
 		CodePrefix: "ALPHA",
-		ScopeDescriptions: map[Stage]string{
+		ScopeDescriptions: map[string]string{
 			"parse": "Parser diagnostics.",
 		},
 	}, []CodeSpec{
-		ErrorCodeSpec(2001, "parse", "unexpected token"),
-		WarningCodeSpec(2020, "parse", "autofix inserted semicolon"),
+		ErrorCodeSpec(2001, "parse", "unexpected-token", "unexpected token"),
+		WarningCodeSpec(2020, "parse", "autofix-inserted-semicolon", "autofix inserted semicolon"),
 	})
 	if err != nil {
 		t.Fatalf("NewCodeCatalog() error: %v", err)
@@ -365,85 +489,5 @@ func TestCodeCatalogRuleSpecs(t *testing.T) {
 	}
 	if specs[1].ID != "alpha.parse.autofix-inserted-semicolon" {
 		t.Fatalf("RuleSpecs()[1].ID=%q", specs[1].ID)
-	}
-}
-
-func TestNewCodeCatalogProvider(t *testing.T) {
-	catalog, err := NewCodeCatalog(CodeCatalogConfig{
-		Module:     "alpha",
-		CodePrefix: "ALPHA",
-		ScopeDescriptions: map[Stage]string{
-			"parse": "Parser diagnostics.",
-		},
-	}, []CodeSpec{
-		ErrorCodeSpec(2001, "parse", "unexpected token"),
-	})
-	if err != nil {
-		t.Fatalf("NewCodeCatalog() error: %v", err)
-	}
-
-	provider, err := NewCodeCatalogProvider(
-		"test.catalog.by_code",
-		catalog,
-		func(item catalogProviderTestDiagnostic) Diagnostic {
-			code, _ := ParseCode(item.Code)
-			ruleID, err := catalog.RuleID(code)
-			if err != nil {
-				ruleID = ""
-			}
-
-			return Diagnostic{
-				RuleID:   ruleID,
-				Severity: SeverityError,
-				Message:  item.Message,
-			}
-		},
-	)
-	if err != nil {
-		t.Fatalf("NewCodeCatalogProvider() error: %v", err)
-	}
-
-	var registrar catalogProviderTestRegistrar
-	if err := provider.RegisterRules(&registrar); err != nil {
-		t.Fatalf("RegisterRules() error: %v", err)
-	}
-	if len(registrar.runners) != 1 {
-		t.Fatalf("registered runners=%d, want 1", len(registrar.runners))
-	}
-
-	if module := provider.ModuleSpec(); module.ID != "alpha" {
-		t.Fatalf("provider.ModuleSpec().ID=%q, want alpha", module.ID)
-	}
-
-	run := RunContext{TargetPath: "test.cfg", TargetKind: "source.cfg"}
-	ok := AttachCatalogDiagnostics(
-		&run,
-		"test.catalog.by_code",
-		[]catalogProviderTestDiagnostic{{Code: "2001", Message: "boom"}},
-		func(item catalogProviderTestDiagnostic) Code {
-			code, _ := ParseCode(item.Code)
-			return code
-		},
-	)
-	if !ok {
-		t.Fatal("AttachCatalogDiagnostics() returned false")
-	}
-
-	var diagnostics []Diagnostic
-	err = registrar.runners[0].Check(
-		context.Background(),
-		&run,
-		func(item Diagnostic) {
-			diagnostics = append(diagnostics, item)
-		},
-	)
-	if err != nil {
-		t.Fatalf("runner.Check() error: %v", err)
-	}
-	if len(diagnostics) != 1 {
-		t.Fatalf("len(diagnostics)=%d, want 1", len(diagnostics))
-	}
-	if diagnostics[0].RuleID != "alpha.parse.unexpected-token" {
-		t.Fatalf("diagnostics[0].RuleID=%q", diagnostics[0].RuleID)
 	}
 }

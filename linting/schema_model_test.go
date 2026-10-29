@@ -30,12 +30,8 @@ func TestRunPolicyConfigBuildWithoutPatterns(t *testing.T) {
 		t.Fatalf("Build() error: %v", err)
 	}
 
-	if len(policy.RuleEntries) != 1 {
-		t.Fatalf("len(Build().RuleEntries)=%d, want 1", len(policy.RuleEntries))
-	}
-
-	if !policy.Strict {
-		t.Fatal("Build().Strict=false, want true")
+	if len(policy.Entries) != 1 {
+		t.Fatalf("len(Build().Entries)=%d, want 1", len(policy.Entries))
 	}
 }
 
@@ -55,21 +51,26 @@ func TestRunPolicyConfigBuildNormalizesRules(t *testing.T) {
 		t.Fatalf("Build(normalize rules) error: %v", err)
 	}
 
-	decision := policy.Resolve(lint.RuleSpec{
+	spec := lint.RuleSpec{
 		ID:              "module_alpha.R015",
 		Module:          "module_alpha",
 		Message:         "rule",
 		DefaultSeverity: lint.SeverityWarning,
-	}, "workspace/a/source.cfg", false)
+	}
+	compiled, err := compileRunPolicy(&policy, []lint.RuleSpec{spec})
+	if err != nil {
+		t.Fatalf("compileRunPolicy() error: %v", err)
+	}
 
+	decision := compiled.resolve(spec, "workspace/a/source.cfg", false, nil)
 	if decision.Enabled {
 		t.Fatal("Resolve(normalized rules).Enabled=true, want false")
 	}
 
-	if decision.Severity != lint.SeverityError {
+	if decision.SeverityOverride == nil || *decision.SeverityOverride != lint.SeverityError {
 		t.Fatalf(
-			"Resolve(normalized rules).Severity=%q, want %q",
-			decision.Severity,
+			"Resolve(normalized rules).SeverityOverride=%v, want %q",
+			decision.SeverityOverride,
 			lint.SeverityError,
 		)
 	}
@@ -139,20 +140,20 @@ func TestRunPolicyConfigBuildCompilesMatchers(t *testing.T) {
 		t.Fatal("Build().Exclude=nil, want matcher")
 	}
 
-	if len(policy.RuleEntries) != 1 {
-		t.Fatalf("len(Build().RuleEntries)=%d, want 1", len(policy.RuleEntries))
+	if len(policy.Entries) != 1 {
+		t.Fatalf("len(Build().Entries)=%d, want 1", len(policy.Entries))
 	}
 
-	if policy.RuleEntries[0].Matcher == nil {
-		t.Fatal("Build().RuleEntries[0].Matcher=nil, want matcher")
+	if policy.Entries[0].Matcher == nil {
+		t.Fatal("Build().Entries[0].Matcher=nil, want matcher")
 	}
 
 	if !policy.Exclude.Match("workspace/vendor/source.cfg", false) {
 		t.Fatal("Build().Exclude matcher mismatch")
 	}
 
-	if policy.RuleEntries[0].Matcher.Match("workspace/generated/source.cfg", false) {
-		t.Fatal("Build().RuleEntries[0].Matcher(generated)=true, want false")
+	if policy.Entries[0].Matcher.Match("workspace/generated/source.cfg", false) {
+		t.Fatal("Build().Entries[0].Matcher(generated)=true, want false")
 	}
 }
 
@@ -160,7 +161,7 @@ func TestRunPolicyConfigBuildSoftUnknownSelectors(t *testing.T) {
 	t.Parallel()
 
 	config := RunPolicyConfig{
-		SoftUnknownSelectors: true,
+		SoftUnknownSelectors: BoolPtr(true),
 	}
 
 	policy, err := config.Build(nil)
@@ -168,7 +169,7 @@ func TestRunPolicyConfigBuildSoftUnknownSelectors(t *testing.T) {
 		t.Fatalf("Build() error: %v", err)
 	}
 
-	if policy.Strict {
+	if !policy.SoftUnknownSelectors {
 		t.Fatal("Build().Strict=true, want false")
 	}
 }

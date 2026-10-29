@@ -3,21 +3,10 @@
 // Source: github.com/woozymasta/lintkit
 
 /*
-Package registry provides in-process registry snapshot assembly helpers.
+Package registry exports deterministic snapshots from linked providers.
 
-Use this package when provider packages are already linked in your binary
-and you need deterministic snapshot data without invoking CLI collection.
-
-Quick start
-
-	snapshot, err := registry.SnapshotFromProviders(
-		modulea.LintRulesProvider{},
-		moduleb.LintRulesProvider{},
-	)
-	if err != nil {
-		return err
-	}
-
-	_ = snapshot
+Call [SnapshotFromProviders] when provider packages are already linked into the application.
+It uses the same registration and validation path as the runtime engine,
+but does not execute rule checks.
 */
 package registry

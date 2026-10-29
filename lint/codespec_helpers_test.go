@@ -11,7 +11,8 @@ func TestNewCodeSpec(t *testing.T) {
 
 	spec := NewCodeSpec(CodeSpec{
 		Code:     1001,
-		Stage:    "parse",
+		Scope:    "parse",
+		Name:     "sample",
 		Severity: SeverityWarning,
 		Message:  "sample",
 	})
@@ -19,8 +20,8 @@ func TestNewCodeSpec(t *testing.T) {
 		t.Fatalf("unexpected code: %d", spec.Code)
 	}
 
-	if spec.Stage != "parse" {
-		t.Fatalf("unexpected stage: %q", spec.Stage)
+	if spec.Scope != "parse" {
+		t.Fatalf("unexpected scope: %q", spec.Scope)
 	}
 
 	if spec.Severity != SeverityWarning {
@@ -37,13 +38,12 @@ func TestNewCodeSpecWithOptions(t *testing.T) {
 
 	spec := NewCodeSpec(
 		CodeSpec{
-			Code:     1002,
-			Stage:    "validate",
-			Severity: SeverityError,
-			Message:  "sample options",
-			Rule: &CodeRuleOverride{
-				FileKinds: []FileKind{"alpha.cfg", "alpha.cfg", "beta.cfg"},
-			},
+			Code:      1002,
+			Scope:     "validate",
+			Name:      "sample-options",
+			Severity:  SeverityError,
+			Message:   "sample options",
+			FileKinds: []FileKind{"alpha.cfg", "alpha.cfg", "beta.cfg"},
 		},
 	)
 	spec = WithCodeEnabled(spec, false)
@@ -51,8 +51,7 @@ func TestNewCodeSpecWithOptions(t *testing.T) {
 	spec = WithCodeOptions(spec, map[string]any{
 		"allow_list": []string{"foo", "bar"},
 	})
-	spec = WithCodeRule(spec, CodeRuleOverride{})
-	spec = WithCodeRule(spec, CodeRuleOverride{Deprecated: true})
+	spec.Deprecated = true
 	spec.Description = "Longer code description."
 	if spec.Enabled == nil || *spec.Enabled {
 		t.Fatal("unexpected enabled flag, want false")
@@ -71,16 +70,12 @@ func TestNewCodeSpecWithOptions(t *testing.T) {
 		t.Fatalf("unexpected description: %q", spec.Description)
 	}
 
-	if spec.Rule == nil {
-		t.Fatalf("unexpected code rule override: %#v", spec.Rule)
+	if len(spec.FileKinds) != 3 {
+		t.Fatalf("unexpected file kinds size: %d", len(spec.FileKinds))
 	}
 
-	if len(spec.Rule.FileKinds) != 3 {
-		t.Fatalf("unexpected rule override file kinds size: %d", len(spec.Rule.FileKinds))
-	}
-
-	if !spec.Rule.Deprecated {
-		t.Fatal("unexpected rule override deprecated flag, want true")
+	if !spec.Deprecated {
+		t.Fatal("unexpected deprecated flag, want true")
 	}
 }
 
@@ -94,28 +89,27 @@ func TestSeverityCodeSpecHelpers(t *testing.T) {
 	}{
 		{
 			name:     "error",
-			got:      ErrorCodeSpec(1010, "lex", "err"),
+			got:      ErrorCodeSpec(1010, "lex", "err", "err"),
 			severity: SeverityError,
 		},
 		{
 			name:     "warning",
-			got:      WarningCodeSpec(1011, "parse", "warn"),
+			got:      WarningCodeSpec(1011, "parse", "warn", "warn"),
 			severity: SeverityWarning,
 		},
 		{
 			name:     "info",
-			got:      InfoCodeSpec(1012, "analyze", "info"),
+			got:      InfoCodeSpec(1012, "analyze", "info", "info"),
 			severity: SeverityInfo,
 		},
 		{
 			name:     "notice",
-			got:      NoticeCodeSpec(1013, "post", "note"),
+			got:      NoticeCodeSpec(1013, "post", "note", "note"),
 			severity: SeverityNotice,
 		},
 	}
 
 	for _, tc := range cases {
-		tc := tc
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 

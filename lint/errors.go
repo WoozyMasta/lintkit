@@ -7,9 +7,6 @@ package lint
 import "errors"
 
 var (
-	// ErrInvalidCatalogProvider indicates invalid catalog provider config.
-	ErrInvalidCatalogProvider = errors.New("invalid catalog provider")
-
 	// ErrInvalidCodePrefix indicates unsupported exported code prefix token.
 	ErrInvalidCodePrefix = errors.New("invalid code prefix")
 
@@ -25,12 +22,18 @@ var (
 	// ErrNilRuleProvider indicates nil rule provider argument.
 	ErrNilRuleProvider = errors.New("rule provider is nil")
 
-	// ErrUnknownOverrideRuleID indicates unknown rule id in override map.
-	ErrUnknownOverrideRuleID = errors.New("unknown override rule id")
-
-	// ErrNilCodeCatalogHandle indicates nil lazy code catalog handle.
-	ErrNilCodeCatalogHandle = errors.New("code catalog handle is nil")
-
 	// ErrInvalidDiagnosticSeverity indicates unsupported diagnostic severity.
 	ErrInvalidDiagnosticSeverity = errors.New("invalid diagnostic severity")
+
+	// ErrInvalidRuleSpec indicates malformed or unsupported rule metadata.
+	ErrInvalidRuleSpec = errors.New("invalid rule spec")
+
+	// ErrInvalidOptions indicates options contain unsupported or unsafe values.
+	ErrInvalidOptions = errors.New("invalid rule options")
+
+	// ErrInvalidDiagnosticIdentity indicates a converted finding names another rule.
+	ErrInvalidDiagnosticIdentity = errors.New("invalid diagnostic identity")
+
+	// ErrInvalidDiagnosticProvider indicates invalid diagnostic converter setup.
+	ErrInvalidDiagnosticProvider = errors.New("invalid diagnostic provider")
 )

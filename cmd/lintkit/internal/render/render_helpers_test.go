@@ -9,6 +9,7 @@ import (
 	"testing"
 )
 
+// TestMarkdownTOCListCompact checks nested TOC output without blank rows.
 func TestMarkdownTOCListCompact(t *testing.T) {
 	t.Parallel()
 
@@ -34,6 +35,7 @@ func TestMarkdownTOCListCompact(t *testing.T) {
 	}
 }
 
+// TestTemplateHTMLRichText checks inline code and list rendering.
 func TestTemplateHTMLRichText(t *testing.T) {
 	t.Parallel()
 
@@ -49,6 +51,7 @@ func TestTemplateHTMLRichText(t *testing.T) {
 	}
 }
 
+// TestWrapText checks rune-based line width.
 func TestWrapText(t *testing.T) {
 	t.Parallel()
 

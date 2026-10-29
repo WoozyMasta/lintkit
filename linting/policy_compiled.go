@@ -11,423 +11,250 @@ import (
 	"github.com/woozymasta/lintkit/lint"
 )
 
-// CompiledRunPolicy stores prevalidated and preindexed policy settings.
-//
-// Use compiled policy for repeated runs over many files with the same
-// effective rule set.
-type CompiledRunPolicy struct {
-	// ServiceDiagnostics stores one-time policy diagnostics for callers.
-	ServiceDiagnostics []lint.Diagnostic
-
-	// Rules stores preindexed global selector settings.
-	Rules compiledRuleSettings
-
-	// RuleEntries stores preindexed ordered selector entries.
-	RuleEntries []compiledRuleEntry
-
-	// Include is optional path allow-list matcher.
-	Include PathMatcher `json:"-" yaml:"-"`
-
-	// Exclude is optional path block-list matcher.
-	Exclude PathMatcher `json:"-" yaml:"-"`
-
-	// Enabled controls global lint execution enablement.
-	Enabled *bool `json:"enabled,omitempty" yaml:"enabled,omitempty" jsonschema:"default=true,example=true"`
-
-	// Overrides stores preindexed path-scoped selector settings.
-	Overrides []CompiledPolicyOverride
+// compiledRunPolicy stores validated selectors and detached settings.
+type compiledRunPolicy struct {
+	Include     PathMatcher         // Optional global path allow-list.
+	Exclude     PathMatcher         // Optional global path block-list.
+	Enabled     *bool               // Global policy enable switch.
+	ByModule    map[string][]int    // Ordered indexes for module selectors.
+	ByScope     map[string][]int    // Ordered indexes for scope selectors.
+	ByCode      map[string][]int    // Ordered indexes for public code selectors.
+	ByRule      map[string][]int    // Ordered indexes for exact rule selectors.
+	Entries     []compiledRuleEntry // Validated ordered selector entries.
+	Diagnostics []lint.Diagnostic   // Compile-time configuration diagnostics.
+	All         []int               // Ordered indexes for wildcard selectors.
+	HasMatchers bool                // Whether any entry has a path matcher.
 }
 
-// CompiledPolicyOverride stores preindexed path-scoped settings.
-type CompiledPolicyOverride struct {
-	// Rules stores preindexed selector settings for this override.
-	Rules compiledRuleSettings
-
-	// Matcher decides whether this override applies to current path.
-	Matcher PathMatcher `json:"-" yaml:"-"`
-
-	// Name is optional human-readable override label.
-	Name string `json:"name,omitempty" yaml:"name,omitempty"`
-}
-
-// compiledRuleEntry stores one preparsed ordered selector entry.
+// compiledRuleEntry stores one parsed immutable policy entry.
 type compiledRuleEntry struct {
-	// Matcher decides whether this entry applies to current path.
-	Matcher PathMatcher
-
-	// Settings stores one selector settings payload.
-	Settings RuleSettings
-
-	// Selector stores parsed selector.
-	Selector parsedRuleSelector
-}
-
-// compiledRuleSettings stores preindexed selector settings maps.
-type compiledRuleSettings struct {
-	// All stores wildcard selector settings ("*"), when set.
-	All *RuleSettings
-
-	// ByModule stores module wildcard selector settings ("<module>.*").
-	ByModule map[string]RuleSettings
-
-	// ByScope stores module scope selector settings ("<module>.<scope>.*").
-	ByScope map[string]RuleSettings
-
-	// ByCode stores public code selector settings ("<CODE>").
-	ByCode map[string]RuleSettings
-
-	// ByRule stores exact selector settings ("<module>.<rule_name>").
-	ByRule map[string]RuleSettings
-}
-
-// Compile builds prevalidated and preindexed policy object for one rule set.
-func (policy *RunPolicy) Compile(registered []lint.RuleSpec) (*CompiledRunPolicy, error) {
-	return CompileRunPolicy(policy, registered)
-}
-
-// CompileRunPolicy builds prevalidated and preindexed policy object.
-func CompileRunPolicy(
-	policy *RunPolicy,
-	registered []lint.RuleSpec,
-) (*CompiledRunPolicy, error) {
-	if policy == nil {
-		return nil, nil
-	}
-
-	var knownRuleIDs map[string]struct{}
-	var knownModules map[string]struct{}
-	var knownScopes map[string]struct{}
-	var knownCodeCounts map[string]int
-	if policy.Strict {
-		knownRuleIDs, knownModules, knownScopes = knownSelectors(registered)
-		knownCodeCounts = knownCodeSelectors(registered)
-	}
-
-	if err := validateCompiledPolicyInput(
-		policy,
-		knownRuleIDs,
-		knownModules,
-		knownScopes,
-		knownCodeCounts,
-	); err != nil {
-		return nil, err
-	}
-
-	compiled := &CompiledRunPolicy{
-		ServiceDiagnostics: collectPolicyServiceDiagnostics(policy, registered),
-		Enabled:            cloneBoolPtr(policy.Enabled),
-		Include:            policy.Include,
-		Exclude:            policy.Exclude,
-		Rules:              compileRuleSettingsMap(policy.Rules),
-		RuleEntries:        compileRuleEntries(policy.RuleEntries),
-		Overrides:          make([]CompiledPolicyOverride, 0, len(policy.Overrides)),
-	}
-
-	for index := range policy.Overrides {
-		compiled.Overrides = append(compiled.Overrides, CompiledPolicyOverride{
-			Matcher: policy.Overrides[index].Matcher,
-			Name:    strings.TrimSpace(policy.Overrides[index].Name),
-			Rules:   compileRuleSettingsMap(policy.Overrides[index].Rules),
-		})
-	}
-
-	return compiled, nil
+	Matcher          PathMatcher        // Optional path matcher for this entry.
+	SeverityOverride *lint.Severity     // Immutable compiled severity override.
+	Settings         RuleSettings       // Detached setting values.
+	Selector         parsedRuleSelector // Parsed stable selector.
 }
 
 // PathEnabled reports whether policy allows lint run for one path.
-func (policy *CompiledRunPolicy) PathEnabled(path string, isDir bool) bool {
+func (policy *compiledRunPolicy) PathEnabled(path string, isDir bool) bool {
 	if policy == nil {
 		return true
 	}
-
-	enabled := true
-	if policy.Enabled != nil {
-		enabled = *policy.Enabled
-	}
-
-	if !enabled {
+	if policy.Enabled != nil && !*policy.Enabled {
 		return false
 	}
-
 	if policy.Include != nil && !policy.Include.Match(path, isDir) {
 		return false
 	}
 
-	if policy.Exclude != nil && policy.Exclude.Match(path, isDir) {
-		return false
-	}
-
-	return true
+	return policy.Exclude == nil || !policy.Exclude.Match(path, isDir)
 }
 
-// Resolve returns effective rule settings for one rule and path.
-func (policy *CompiledRunPolicy) Resolve(
+// compileRunPolicy validates and compiles one ordered policy.
+func compileRunPolicy(policy *RunPolicy, registered []lint.RuleSpec) (*compiledRunPolicy, error) {
+	if policy == nil {
+		policy = &RunPolicy{}
+	}
+	compiled := &compiledRunPolicy{
+		Enabled: cloneBoolPtr(policy.Enabled),
+		Include: policy.Include,
+		Exclude: policy.Exclude,
+		Entries: make([]compiledRuleEntry, 0, len(policy.Entries)),
+	}
+
+	for i, entry := range policy.Entries {
+		selector, err := parseRuleSelector(entry.Selector)
+		if err != nil {
+			return nil, fmt.Errorf("entries[%d]: %w", i, err)
+		}
+		if entry.Settings.Severity != "" && !isSupportedSeverity(entry.Settings.Severity) {
+			return nil, fmt.Errorf("entries[%d]: %w: invalid severity %q", i, ErrInvalidRunPolicy, entry.Settings.Severity)
+		}
+
+		options, err := lint.CloneOptions(entry.Settings.Options)
+		if err != nil {
+			return nil, fmt.Errorf("entries[%d].options: %w", i, err)
+		}
+
+		stats := evaluatePolicySelector(selector, registered)
+		if selector.kind != selectorKindAll && stats.Count == 0 && !policy.SoftUnknownSelectors {
+			return nil, fmt.Errorf("entries[%d]: %w: unknown selector %q", i, ErrUnknownRuleSelector, selector.raw)
+		}
+		if selector.kind == selectorKindCode && stats.Count > 1 {
+			return nil, fmt.Errorf("entries[%d]: %w: ambiguous selector %q", i, ErrAmbiguousRuleSelector, selector.raw)
+		}
+
+		if selector.kind != selectorKindAll && stats.Count == 0 {
+			continue
+		}
+
+		settings := entry.Settings
+		settings.Enabled = cloneBoolPtr(settings.Enabled)
+		settings.Options = options
+		var severityOverride *lint.Severity
+		if settings.Severity != "" {
+			severity := settings.Severity
+			severityOverride = &severity
+		}
+
+		entryIndex := len(compiled.Entries)
+		compiled.Entries = append(compiled.Entries, compiledRuleEntry{
+			Matcher:          entry.Matcher,
+			Selector:         selector,
+			Settings:         settings,
+			SeverityOverride: severityOverride,
+		})
+		if entry.Matcher != nil {
+			compiled.HasMatchers = true
+		}
+
+		compiled.indexSelector(entryIndex, selector)
+	}
+	compiled.Diagnostics = collectPolicyServiceDiagnostics(policy, registered)
+
+	return compiled, nil
+}
+
+// indexSelector adds an entry index to its ordered selector bucket.
+func (policy *compiledRunPolicy) indexSelector(index int, selector parsedRuleSelector) {
+	switch selector.kind {
+	case selectorKindAll:
+		policy.All = append(policy.All, index)
+
+	case selectorKindModule:
+		if policy.ByModule == nil {
+			policy.ByModule = make(map[string][]int)
+		}
+		policy.ByModule[selector.module] = append(policy.ByModule[selector.module], index)
+
+	case selectorKindScope:
+		if policy.ByScope == nil {
+			policy.ByScope = make(map[string][]int)
+		}
+		key := selector.module + "." + selector.scope
+		policy.ByScope[key] = append(policy.ByScope[key], index)
+
+	case selectorKindCode:
+		if policy.ByCode == nil {
+			policy.ByCode = make(map[string][]int)
+		}
+		policy.ByCode[selector.raw] = append(policy.ByCode[selector.raw], index)
+
+	case selectorKindRule:
+		if policy.ByRule == nil {
+			policy.ByRule = make(map[string][]int)
+		}
+		policy.ByRule[selector.ruleID] = append(policy.ByRule[selector.ruleID], index)
+	}
+}
+
+// resolve returns effective rule settings for one rule and target path.
+func (policy *compiledRunPolicy) resolve(
 	rule lint.RuleSpec,
 	path string,
 	isDir bool,
+	matcherCache map[int]bool,
 ) RuleDecision {
-	enabled := true
-	if rule.DefaultEnabled != nil {
-		enabled = *rule.DefaultEnabled
+	decision := RuleDecision{
+		Enabled:         true,
+		DefaultSeverity: rule.DefaultSeverity,
+		Options:         rule.DefaultOptions,
 	}
 
-	decision := RuleDecision{
-		Enabled:  enabled,
-		Severity: rule.DefaultSeverity,
-		Options:  rule.DefaultOptions,
+	if rule.DefaultEnabled != nil {
+		decision.Enabled = *rule.DefaultEnabled
 	}
-	if decision.Severity == "" {
-		decision.Severity = lint.SeverityWarning
+	if decision.DefaultSeverity == "" {
+		decision.DefaultSeverity = lint.SeverityWarning
 	}
 
 	if policy == nil {
 		return decision
 	}
-
-	if policy.Enabled != nil {
-		decision.Enabled = *policy.Enabled
-	}
-
-	decision = applyCompiledRuleSettings(decision, rule, policy.Rules)
-	decision = applyCompiledRuleEntries(decision, rule, path, isDir, policy.RuleEntries)
-
-	for index := range policy.Overrides {
-		if !matchesCompiledPolicyOverride(policy.Overrides[index], path, isDir) {
-			continue
-		}
-
-		decision = applyCompiledRuleSettings(
-			decision,
-			rule,
-			policy.Overrides[index].Rules,
-		)
-	}
-
-	return decision
-}
-
-// applyCompiledRuleEntries applies precompiled ordered selector entries.
-func applyCompiledRuleEntries(
-	decision RuleDecision,
-	rule lint.RuleSpec,
-	path string,
-	isDir bool,
-	entries []compiledRuleEntry,
-) RuleDecision {
-	if len(entries) == 0 {
+	if policy.Enabled != nil && !*policy.Enabled {
+		decision.Enabled = false
 		return decision
 	}
 
-	for index := range entries {
-		if entries[index].Matcher != nil && !entries[index].Matcher.Match(path, isDir) {
-			continue
+	code := strings.TrimSpace(rule.Code)
+	buckets := [5][]int{
+		policy.All,
+		policy.ByModule[rule.Module],
+		policy.ByScope[rule.Module+"."+rule.Scope],
+		policy.ByCode[code],
+		policy.ByRule[rule.ID],
+	}
+	positions := [5]int{}
+
+	for {
+		selectedBucket := -1
+		selectedIndex := len(policy.Entries)
+		for bucketIndex, bucket := range buckets {
+			if positions[bucketIndex] >= len(bucket) {
+				continue
+			}
+
+			candidate := bucket[positions[bucketIndex]]
+			if candidate < selectedIndex {
+				selectedIndex = candidate
+				selectedBucket = bucketIndex
+			}
 		}
 
-		if !selectorMatchesRule(entries[index].Selector, rule) {
-			continue
+		if selectedBucket < 0 {
+			break
 		}
 
-		decision = applyRuleSettings(decision, entries[index].Settings)
+		switch selectedBucket {
+		case 0:
+			positions[0]++
+
+		case 1:
+			positions[1]++
+
+		case 2:
+			positions[2]++
+
+		case 3:
+			positions[3]++
+
+		case 4:
+			positions[4]++
+		}
+
+		entry := policy.Entries[selectedIndex]
+		if entry.Matcher != nil {
+			matched, cached := matcherCache[selectedIndex]
+			if !cached {
+				matched = entry.Matcher.Match(path, isDir)
+				if matcherCache != nil {
+					matcherCache[selectedIndex] = matched
+				}
+			}
+			if !matched {
+				continue
+			}
+		}
+
+		if entry.Settings.Enabled != nil {
+			decision.Enabled = *entry.Settings.Enabled
+		}
+		if entry.Settings.Severity != "" {
+			decision.SeverityOverride = entry.SeverityOverride
+		}
+		if entry.Settings.Options != nil {
+			decision.Options = entry.Settings.Options
+		}
 	}
 
 	return decision
 }
 
-// matchesCompiledPolicyOverride reports whether override applies to path.
-func matchesCompiledPolicyOverride(
-	override CompiledPolicyOverride,
-	path string,
-	isDir bool,
-) bool {
-	if override.Matcher == nil {
-		return true
-	}
-
-	return override.Matcher.Match(path, isDir)
-}
-
-// applyCompiledRuleSettings applies preindexed selector settings.
-func applyCompiledRuleSettings(
-	decision RuleDecision,
-	rule lint.RuleSpec,
-	settings compiledRuleSettings,
-) RuleDecision {
-	chain := resolveRuleSettingsChainFromCompiled(rule, settings)
-	return applyRuleSettingsChain(decision, chain)
-}
-
-// compileRuleSettingsMap preindexes selector settings by selector kind.
-func compileRuleSettingsMap(settings map[string]RuleSettings) compiledRuleSettings {
-	compiled := compiledRuleSettings{}
-
-	for rawSelector, setting := range settings {
-		selector, err := parseRuleSelector(rawSelector)
-		if err != nil {
-			// compile path receives already validated settings maps.
-			continue
-		}
-
-		switch selector.kind {
-		case selectorKindAll:
-			item := cloneRuleSettings(setting)
-			compiled.All = &item
-		case selectorKindModule:
-			if compiled.ByModule == nil {
-				compiled.ByModule = make(map[string]RuleSettings)
-			}
-
-			compiled.ByModule[selector.module] = cloneRuleSettings(setting)
-		case selectorKindScope:
-			if compiled.ByScope == nil {
-				compiled.ByScope = make(map[string]RuleSettings)
-			}
-
-			compiled.ByScope[selector.module+"."+selector.scope] = cloneRuleSettings(setting)
-		case selectorKindCode:
-			if compiled.ByCode == nil {
-				compiled.ByCode = make(map[string]RuleSettings)
-			}
-
-			compiled.ByCode[selector.raw] = cloneRuleSettings(setting)
-		default:
-			if compiled.ByRule == nil {
-				compiled.ByRule = make(map[string]RuleSettings)
-			}
-
-			compiled.ByRule[selector.ruleID] = cloneRuleSettings(setting)
-		}
-	}
-
-	return compiled
-}
-
-// compileRuleEntries precompiles ordered selector entry list.
-func compileRuleEntries(entries []PolicyRuleEntry) []compiledRuleEntry {
-	if len(entries) == 0 {
-		return nil
-	}
-
-	out := make([]compiledRuleEntry, 0, len(entries))
-	for index := range entries {
-		selector, err := parseRuleSelector(entries[index].Selector)
-		if err != nil {
-			// compile path receives already validated settings maps.
-			continue
-		}
-
-		out = append(out, compiledRuleEntry{
-			Selector: selector,
-			Settings: cloneRuleSettings(entries[index].Settings),
-			Matcher:  entries[index].Matcher,
-		})
-	}
-
-	return out
-}
-
-// cloneRuleSettings returns settings copy with detached bool pointer value.
-func cloneRuleSettings(setting RuleSettings) RuleSettings {
-	out := setting
-	out.Enabled = cloneBoolPtr(setting.Enabled)
-	out.Options = cloneDynamicValue(setting.Options)
-	return out
-}
-
-// cloneBoolPtr returns copied bool pointer value.
+// cloneBoolPtr returns a detached optional boolean.
 func cloneBoolPtr(value *bool) *bool {
 	if value == nil {
 		return nil
 	}
 
-	out := *value
-	return &out
-}
-
-// knownSelectors returns known strict selector lookup maps.
-func knownSelectors(registered []lint.RuleSpec) (
-	map[string]struct{},
-	map[string]struct{},
-	map[string]struct{},
-) {
-	knownRuleIDs := make(map[string]struct{}, len(registered))
-	knownModules := make(map[string]struct{}, len(registered))
-	knownScopes := make(map[string]struct{}, len(registered))
-
-	for index := range registered {
-		knownRuleIDs[registered[index].ID] = struct{}{}
-		knownModules[registered[index].Module] = struct{}{}
-		scope := registered[index].Scope
-		if scope != "" {
-			knownScopes[registered[index].Module+"."+scope] = struct{}{}
-		}
-	}
-
-	return knownRuleIDs, knownModules, knownScopes
-}
-
-// validateCompiledPolicyInput validates global and override settings maps.
-func validateCompiledPolicyInput(
-	policy *RunPolicy,
-	knownRuleIDs map[string]struct{},
-	knownModules map[string]struct{},
-	knownScopes map[string]struct{},
-	knownCodeCounts map[string]int,
-) error {
-	if policy == nil {
-		return nil
-	}
-
-	var err error
-
-	if policy.Strict {
-		err = validateRuleSettingsMap(
-			policy.Rules,
-			knownRuleIDs,
-			knownModules,
-			knownScopes,
-			knownCodeCounts,
-		)
-	} else {
-		err = validateRuleSettingsMap(policy.Rules, nil, nil, nil, nil)
-	}
-
-	if err != nil {
-		return err
-	}
-
-	if policy.Strict {
-		err = validateRuleEntries(
-			policy.RuleEntries,
-			knownRuleIDs,
-			knownModules,
-			knownScopes,
-			knownCodeCounts,
-		)
-	} else {
-		err = validateRuleEntries(policy.RuleEntries, nil, nil, nil, nil)
-	}
-
-	if err != nil {
-		return err
-	}
-
-	for index := range policy.Overrides {
-		if policy.Strict {
-			err = validateRuleSettingsMap(
-				policy.Overrides[index].Rules,
-				knownRuleIDs,
-				knownModules,
-				knownScopes,
-				knownCodeCounts,
-			)
-		} else {
-			err = validateRuleSettingsMap(policy.Overrides[index].Rules, nil, nil, nil, nil)
-		}
-
-		if err != nil {
-			return fmt.Errorf("override[%d]: %w", index, err)
-		}
-	}
-
-	return nil
+	copied := *value
+	return &copied
 }

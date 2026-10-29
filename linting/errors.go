@@ -26,14 +26,35 @@ var (
 	// ErrDuplicateRuleCode indicates duplicate non-empty rule code registration.
 	ErrDuplicateRuleCode = errors.New("duplicate rule code")
 
+	// ErrReservedServiceIdentity indicates an attempt to claim lintkit service identities.
+	ErrReservedServiceIdentity = errors.New("reserved service identity")
+
 	// ErrConflictingModuleSpec indicates conflicting metadata for one module.
 	ErrConflictingModuleSpec = errors.New("conflicting module spec")
 
 	// ErrNilEngine indicates nil engine receiver usage.
 	ErrNilEngine = errors.New("engine is nil")
 
+	// ErrNilProfile indicates nil execution profile usage.
+	ErrNilProfile = errors.New("profile is nil")
+
+	// ErrNilContext indicates a nil context at a public run boundary.
+	ErrNilContext = errors.New("context is nil")
+
+	// ErrInvalidDiagnosticIdentity indicates a finding does not match metadata.
+	ErrInvalidDiagnosticIdentity = errors.New("invalid diagnostic identity")
+
+	// ErrInvalidFinding indicates a malformed prepared finding.
+	ErrInvalidFinding = errors.New("invalid finding")
+
+	// ErrPreparedRunUsed indicates a prepared run was already consumed.
+	ErrPreparedRunUsed = errors.New("prepared run is already used")
+
 	// ErrNilRuleRunner indicates nil rule runner registration.
 	ErrNilRuleRunner = errors.New("rule runner is nil")
+
+	// ErrRegistrarClosed indicates provider retained a construction registrar.
+	ErrRegistrarClosed = errors.New("provider registrar is closed")
 
 	// ErrRuleRunnerPanic indicates recovered panic from rule runner.
 	ErrRuleRunnerPanic = errors.New("rule runner panic")
@@ -52,12 +73,6 @@ var (
 
 	// ErrAmbiguousRuleSelector indicates selector that matches multiple rules.
 	ErrAmbiguousRuleSelector = errors.New("ambiguous rule selector")
-
-	// ErrNilRunPolicy indicates nil run policy receiver usage.
-	ErrNilRunPolicy = errors.New("run policy is nil")
-
-	// ErrNilPolicyOverride indicates nil policy override receiver usage.
-	ErrNilPolicyOverride = errors.New("policy override is nil")
 
 	// ErrNilPatternMatcherCompiler indicates missing matcher compiler callback.
 	ErrNilPatternMatcherCompiler = errors.New("pattern matcher compiler is nil")

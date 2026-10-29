@@ -79,6 +79,9 @@ func ValidateCatalogContract(
 			return fmt.Errorf("catalog contract: duplicate code %q", code)
 		}
 
+		if spec.Severity == "" {
+			spec.Severity = lint.SeverityWarning
+		}
 		if !lint.IsSupportedSeverity(spec.Severity) {
 			return fmt.Errorf(
 				"catalog contract: code %q has unsupported severity %q",

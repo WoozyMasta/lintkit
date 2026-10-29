@@ -5,225 +5,179 @@
 package collector
 
 import (
+	"context"
+	"encoding/json"
 	"errors"
+	"go/parser"
+	"go/token"
+	"io"
 	"os"
 	"path/filepath"
+	"reflect"
+	"runtime"
+	"slices"
 	"strings"
 	"testing"
 )
 
+// TestDetectProviderImportPaths verifies discovery of valid provider factories.
 func TestDetectProviderImportPaths(t *testing.T) {
 	t.Parallel()
 
 	root := t.TempDir()
-	providerDir := filepath.Join(root, "module", "linting")
+	providerDir := filepath.Join(root, "provider")
 	if err := os.MkdirAll(providerDir, 0o750); err != nil {
-		t.Fatalf("mkdir provider dir: %v", err)
+		t.Fatal(err)
+	}
+	contents := `package provider
+
+type Provider struct{}
+
+func NewLintProvider() (Provider, error) { return Provider{}, nil }
+func (Provider) NewLintProvider() (Provider, error) { return Provider{}, nil }
+func NewLintProviderWithArgs(int) (Provider, error) { return Provider{}, nil }
+`
+	providerPath := filepath.Join(providerDir, "provider.go")
+	if err := os.WriteFile(providerPath, []byte(contents), 0o600); err != nil {
+		t.Fatal(err)
 	}
 
-	providerFile := filepath.Join(providerDir, "lint_rules.go")
-	providerBody := "package linting\n\n" +
-		"type LintRulesProvider struct{}\n\n" +
-		"func (provider LintRulesProvider) RegisterRules(_ any) error { return nil }\n"
-	if err := os.WriteFile(providerFile, []byte(providerBody), 0o600); err != nil {
-		t.Fatalf("write provider file: %v", err)
+	got, err := detectProviderImportPaths(context.Background(), []listedPackage{{
+		ImportPath: "example.com/provider",
+		Dir:        providerDir,
+		GoFiles:    []string{"provider.go"},
+	}})
+	if err != nil {
+		t.Fatal(err)
 	}
+	if len(got) != 1 || got[0] != "example.com/provider" {
+		t.Fatalf("detectProviderImportPaths()=%v, want provider candidate", got)
+	}
+}
 
-	otherDir := filepath.Join(root, "module", "other")
-	if err := os.MkdirAll(otherDir, 0o750); err != nil {
-		t.Fatalf("mkdir other dir: %v", err)
+func TestDetectProviderImportPathsChecksCgoFilesAndParseErrors(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(
+		filepath.Join(root, "provider.go"),
+		[]byte("package provider\n"),
+		0o600,
+	); err != nil {
+		t.Fatal(err)
 	}
 
 	if err := os.WriteFile(
-		filepath.Join(otherDir, "x.go"),
-		[]byte("package other\n"),
+		filepath.Join(root, "provider_cgo.go"),
+		[]byte(`package provider
+import "C"
+func NewLintProvider() (any, error) { return nil, nil }
+`),
 		0o600,
 	); err != nil {
-		t.Fatalf("write other file: %v", err)
+		t.Fatal(err)
 	}
 
-	got := detectProviderImportPaths([]listedPackage{
-		{
-			ImportPath: "example.com/test/module/linting",
-			Dir:        providerDir,
-			GoFiles:    []string{"lint_rules.go"},
-		},
-		{
-			ImportPath: "example.com/test/module/other",
-			Dir:        otherDir,
-			GoFiles:    []string{"x.go"},
-		},
-	})
-
-	if len(got) != 1 {
-		t.Fatalf("len(detectProviderImportPaths())=%d, want 1", len(got))
+	got, err := detectProviderImportPaths(context.Background(), []listedPackage{{
+		ImportPath: "example.com/provider",
+		Dir:        root,
+		CgoFiles:   []string{"provider_cgo.go"},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(got, []string{"example.com/provider"}) {
+		t.Fatalf("detectProviderImportPaths()=%v, want cgo provider", got)
 	}
 
-	if got[0] != "example.com/test/module/linting" {
-		t.Fatalf(
-			"detectProviderImportPaths()[0]=%q, want %q",
-			got[0],
-			"example.com/test/module/linting",
-		)
+	if err := os.WriteFile(
+		filepath.Join(root, "broken.go"),
+		[]byte("package provider\nfunc ("),
+		0o600,
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = detectProviderImportPaths(context.Background(), []listedPackage{{
+		ImportPath: "example.com/provider",
+		Dir:        root,
+		GoFiles:    []string{"broken.go"},
+	}})
+	if err == nil || !strings.Contains(err.Error(), "example.com/provider") ||
+		!strings.Contains(err.Error(), "broken.go") {
+		t.Fatalf("detectProviderImportPaths(parse error)=%v, want package and file context", err)
 	}
 }
 
+// TestResolvePackagesRequiresGoModuleForDiscovery checks discovery prerequisites.
 func TestResolvePackagesRequiresGoModuleForDiscovery(t *testing.T) {
 	t.Parallel()
 
-	root := t.TempDir()
-	_, err := ResolvePackages(root, nil, false)
-	if !errors.Is(err, ErrNoGoModuleInWorkDir) {
-		t.Fatalf("ResolvePackages() error=%v, want ErrNoGoModuleInWorkDir", err)
+	_, err := ResolvePackages(t.TempDir(), nil)
+	if err == nil {
+		t.Fatal("ResolvePackages() error=nil, want missing module error")
 	}
 }
 
+// TestResolvePackagesWithModulesSkipsDiscovery checks explicit package selection.
 func TestResolvePackagesWithModulesSkipsDiscovery(t *testing.T) {
 	t.Parallel()
 
-	root := t.TempDir()
-	packages, err := ResolvePackages(root, []string{
+	packages, err := ResolvePackages(t.TempDir(), []string{
 		"github.com/example/a",
 		"github.com/example/a",
 		"github.com/example/b",
-	}, false)
+	})
 	if err != nil {
-		t.Fatalf("ResolvePackages(modules) error: %v", err)
+		t.Fatal(err)
 	}
 
-	if len(packages) != 2 {
-		t.Fatalf("len(ResolvePackages(modules))=%d, want 2", len(packages))
-	}
-
-	if packages[0] != "github.com/example/a" || packages[1] != "github.com/example/b" {
+	if strings.Join(packages, ",") != "github.com/example/a,github.com/example/b" {
 		t.Fatalf("ResolvePackages(modules)=%v, want sorted unique values", packages)
 	}
 }
 
-func TestDetectProviderImportPathsPointerReceiver(t *testing.T) {
-	t.Parallel()
-
-	root := t.TempDir()
-	providerDir := filepath.Join(root, "module", "linting")
-	if err := os.MkdirAll(providerDir, 0o750); err != nil {
-		t.Fatalf("mkdir provider dir: %v", err)
-	}
-
-	providerFile := filepath.Join(providerDir, "lint_rules.go")
-	providerBody := "package linting\n\n" +
-		"type LintRulesProvider struct{}\n\n" +
-		"func (provider *LintRulesProvider) RegisterRules(_ any) error { return nil }\n"
-	if err := os.WriteFile(providerFile, []byte(providerBody), 0o600); err != nil {
-		t.Fatalf("write provider file: %v", err)
-	}
-
-	got := detectProviderImportPaths([]listedPackage{
-		{
-			ImportPath: "example.com/test/module/linting",
-			Dir:        providerDir,
-			GoFiles:    []string{"lint_rules.go"},
-		},
-	})
-	if len(got) != 1 {
-		t.Fatalf("len(detectProviderImportPaths())=%d, want 1", len(got))
-	}
-
-	if got[0] != "example.com/test/module/linting" {
-		t.Fatalf(
-			"detectProviderImportPaths()[0]=%q, want %q",
-			got[0],
-			"example.com/test/module/linting",
-		)
-	}
-}
-
-func TestBuildCollectorProgramSupportsPointerFallback(t *testing.T) {
+// TestBuildCollectorProgramQuotesImportsAndUsesFactory checks generated imports and factory calls.
+func TestBuildCollectorProgramQuotesImportsAndUsesFactory(t *testing.T) {
 	t.Parallel()
 
 	program, err := BuildCollectorProgram(
-		[]string{"example.com/test/module/linting"},
-		true,
-		nil,
-		nil,
-	)
-	if err != nil {
-		t.Fatalf("BuildCollectorProgram() error: %v", err)
-	}
-
-	text := string(program)
-	if !strings.Contains(text, "any(&provider_0Provider).(lint.RuleProvider)") {
-		t.Fatalf("generated collector missing pointer fallback:\n%s", text)
-	}
-
-	if !strings.Contains(text, "reflect.DeepEqual(left.DefaultOptions, right.DefaultOptions)") {
-		t.Fatalf("generated collector missing DefaultOptions compare:\n%s", text)
-	}
-
-	if !strings.Contains(text, "lint.RegisterRuleProviders(registrar, providers...)") {
-		t.Fatalf("generated collector missing RegisterRuleProviders usage:\n%s", text)
-	}
-}
-
-func TestBuildCollectorProgramScopeFilters(t *testing.T) {
-	t.Parallel()
-
-	program, err := BuildCollectorProgram(
-		[]string{"example.com/test/module/linting"},
-		true,
-		[]string{"parse", "validate"},
-		nil,
-	)
-	if err != nil {
-		t.Fatalf("BuildCollectorProgram(scope) error: %v", err)
-	}
-
-	text := string(program)
-	if !strings.Contains(text, "lint.RegisterRuleProvidersByScope(") {
-		t.Fatalf("generated collector missing scope registration helper:\n%s", text)
-	}
-
-	if !strings.Contains(text, "\"parse\"") || !strings.Contains(text, "\"validate\"") {
-		t.Fatalf("generated collector missing scope filters:\n%s", text)
-	}
-}
-
-func TestBuildCollectorProgramStageFilters(t *testing.T) {
-	t.Parallel()
-
-	program, err := BuildCollectorProgram(
-		[]string{"example.com/test/module/linting"},
-		true,
-		nil,
+		[]string{"example.com/provider/path"},
 		[]string{"parse"},
 	)
 	if err != nil {
-		t.Fatalf("BuildCollectorProgram(stage) error: %v", err)
+		t.Fatal(err)
 	}
 
 	text := string(program)
-	if !strings.Contains(text, "lint.RegisterRuleProvidersByStage(") {
-		t.Fatalf("generated collector missing stage registration helper:\n%s", text)
+	for _, expected := range []string{
+		`provider_0 "example.com/provider/path"`,
+		"provider_0.NewLintProvider()",
+		"linting.NewEngine(providers...)",
+		"filterSnapshot(snapshot, []string{",
+	} {
+		if !strings.Contains(text, expected) {
+			t.Fatalf("generated collector missing %q:\n%s", expected, text)
+		}
 	}
 
-	if !strings.Contains(text, "lint.Stage(\"parse\")") {
-		t.Fatalf("generated collector missing stage filters:\n%s", text)
-	}
-}
-
-func TestNormalizeOptionsConflictingFilters(t *testing.T) {
-	t.Parallel()
-
-	_, err := normalizeOptions(Options{
-		WorkDir: ".",
-		Scopes:  []string{"parse"},
-		Stages:  []string{"parse"},
-	})
-	if !errors.Is(err, ErrConflictingRuleFilters) {
-		t.Fatalf("normalizeOptions(conflicting filters) error=%v, want ErrConflictingRuleFilters", err)
+	if strings.Contains(text, "RegisterRules") || strings.Contains(text, "reflect.") {
+		t.Fatalf("generated collector contains legacy provider handling:\n%s", text)
 	}
 }
 
-func TestNormalizeOptionsFilterTokens(t *testing.T) {
+func TestBuildCollectorProgramQuotesFailureMessage(t *testing.T) {
+	program, err := BuildCollectorProgram([]string{`example.com/provider"slash\path`}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := parser.ParseFile(
+		token.NewFileSet(), "collector.go", program, parser.AllErrors,
+	); err != nil {
+		t.Fatalf("generated collector source is invalid: %v", err)
+	}
+}
+
+// TestNormalizeOptionsScopeTokens verifies trimmed, unique, sorted scopes.
+func TestNormalizeOptionsScopeTokens(t *testing.T) {
 	t.Parallel()
 
 	options, err := normalizeOptions(Options{
@@ -231,153 +185,366 @@ func TestNormalizeOptionsFilterTokens(t *testing.T) {
 		Scopes:  []string{" parse ", "validate", "parse"},
 	})
 	if err != nil {
-		t.Fatalf("normalizeOptions(scopes) error: %v", err)
+		t.Fatal(err)
 	}
 
-	if len(options.Scopes) != 2 || options.Scopes[0] != "parse" || options.Scopes[1] != "validate" {
-		t.Fatalf("normalizeOptions(scopes)=%v, want [parse validate]", options.Scopes)
+	if strings.Join(options.Scopes, ",") != "parse,validate" {
+		t.Fatalf("normalized scopes=%v, want [parse validate]", options.Scopes)
 	}
 }
 
-func TestNormalizeOptionsCollectorTempDirRelative(t *testing.T) {
+// TestRunCollectorCancellationCleansGeneratedSource verifies temp cleanup on cancellation.
+func TestRunCollectorCancellationCleansGeneratedSource(t *testing.T) {
 	t.Parallel()
 
+	collectorDir := t.TempDir()
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	_, err := RunCollector(
+		ctx,
+		t.TempDir(),
+		collectorDir,
+		false,
+		nil,
+		nil,
+	)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("RunCollector(canceled) error=%v, want context.Canceled", err)
+	}
+	entries, err := os.ReadDir(collectorDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 0 {
+		t.Fatalf("collector temp dir has %d entries after cancellation", len(entries))
+	}
+}
+
+// TestCollectSnapshotProviderFactory checks collection, filtering, and factory failures.
+func TestCollectSnapshotProviderFactory(t *testing.T) {
+	if testing.Short() {
+		t.Skip("collector executes a generated Go program")
+	}
+
 	root := t.TempDir()
-	workDir := filepath.Join(root, "work")
-	if err := os.MkdirAll(workDir, 0o750); err != nil {
-		t.Fatalf("mkdir work dir: %v", err)
+	moduleRoot, err := lintkitModuleRoot()
+	if err != nil {
+		t.Fatal(err)
 	}
 
-	collectorTempDir := filepath.Join(workDir, "collector-temp")
-	if err := os.MkdirAll(collectorTempDir, 0o750); err != nil {
-		t.Fatalf("mkdir collector temp dir: %v", err)
+	goMod := `module example.com/fixture
+
+go 1.26
+
+require github.com/woozymasta/lintkit v0.0.0
+
+replace github.com/woozymasta/lintkit => ` + filepath.ToSlash(moduleRoot) + "\n"
+	writeFixtureFile(t, filepath.Join(root, "go.mod"), goMod)
+	copyFixtureFile(t, filepath.Join(moduleRoot, "go.sum"), filepath.Join(root, "go.sum"))
+
+	// Expose rule metadata and a runner that must not execute during collection.
+	writeFixtureFile(t, filepath.Join(root, "provider", "provider.go"), `package provider
+
+import (
+	"context"
+
+	"github.com/woozymasta/lintkit/lint"
+)
+
+type nativeDiagnostic struct{}
+type forbiddenRunner struct{}
+
+func (forbiddenRunner) RuleSpec() lint.RuleSpec {
+	return lint.RuleSpec{
+		ID:               "fixture.validate.runner",
+		Module:           "fixture",
+		Scope:            "validate",
+		ScopeDescription: "Validation diagnostics.",
+		Message:          "runner must not execute",
+		References:       []lint.Reference{{URL: "https://example.com/runner"}},
+	}
+}
+
+func (forbiddenRunner) Check(context.Context, *lint.RuleContext, lint.DiagnosticEmit) error {
+	panic("collector executed a rule")
+}
+
+func NewLintProvider() (lint.Provider, error) {
+	parser, err := lint.NewDiagnosticProvider(
+		lint.CodeCatalogConfig{
+			Module:            "fixture",
+			CodePrefix:        "FIX",
+			ModuleName:        "Fixture module",
+			ModuleDescription: "Fixture provider metadata.",
+			ModuleDocumentationURL: "https://example.com/fixture",
+			FileKinds:         []lint.FileKind{"cfg"},
+		},
+		[]lint.CodeSpec{
+			{
+				Code:             7,
+				Name:             "bad-input",
+				Message:          "bad input",
+				Scope:            "parse",
+				ScopeDescription: "Parser diagnostics.",
+				Description:      "First provider.",
+				References: []lint.Reference{
+					{ID: "language.basics"},
+					{URL: "https://example.com/fixture/bad-input", Title: "Rule reference"},
+				},
+			},
+		},
+		func(nativeDiagnostic) (lint.Code, lint.Diagnostic) { panic("conversion must not run") },
+	)
+	if err != nil {
+		return nil, err
 	}
 
-	options, err := normalizeOptions(Options{
-		WorkDir:          workDir,
-		CollectorTempDir: "collector-temp",
+	validator, err := lint.NewDiagnosticProvider(
+		lint.CodeCatalogConfig{
+			Module:     "fixture",
+			CodePrefix: "ALT",
+			FileKinds:  []lint.FileKind{"cfg"},
+		},
+		[]lint.CodeSpec{
+			{
+				Code:             7,
+				Name:             "other-input",
+				Message:          "other input",
+				Scope:            "parse",
+				ScopeDescription: "Parser diagnostics.",
+				Description:      "Second provider.",
+			},
+		},
+		func(nativeDiagnostic) (lint.Code, lint.Diagnostic) { panic("conversion must not run") },
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	runner := lint.ProviderFunc(func(registrar lint.Registrar) error {
+		return registrar.RegisterRunners(forbiddenRunner{})
+	})
+	return lint.ComposeProviders(parser, validator, runner), nil
+}
+`)
+
+	snapshot, err := CollectSnapshot(context.Background(), Options{
+		WorkDir: root,
+		Modules: []string{"example.com/fixture/provider"},
 	})
 	if err != nil {
-		t.Fatalf("normalizeOptions(collector temp dir) error: %v", err)
+		t.Fatalf("CollectSnapshot() error: %v", err)
 	}
 
-	if options.CollectorTempDir != collectorTempDir {
-		t.Fatalf(
-			"normalizeOptions().CollectorTempDir=%q, want %q",
-			options.CollectorTempDir,
-			collectorTempDir,
-		)
-	}
-}
-
-func TestNormalizeOptionsCollectorTempDirInvalid(t *testing.T) {
-	t.Parallel()
-
-	root := t.TempDir()
-	workDir := filepath.Join(root, "work")
-	if err := os.MkdirAll(workDir, 0o750); err != nil {
-		t.Fatalf("mkdir work dir: %v", err)
+	if len(snapshot.Modules) != 1 ||
+		snapshot.Modules[0].ID != "fixture" ||
+		snapshot.Modules[0].Name != "Fixture module" ||
+		snapshot.Modules[0].Description != "Fixture provider metadata." ||
+		snapshot.Modules[0].DocumentationURL != "https://example.com/fixture" {
+		t.Fatalf("snapshot modules=%+v", snapshot.Modules)
 	}
 
-	filePath := filepath.Join(workDir, "not-a-dir")
-	if err := os.WriteFile(filePath, []byte("x"), 0o600); err != nil {
-		t.Fatalf("write not-a-dir file: %v", err)
+	if len(snapshot.Rules) != 3 ||
+		snapshot.Rules[0].ID != "fixture.parse.bad-input" ||
+		snapshot.Rules[1].ID != "fixture.parse.other-input" ||
+		snapshot.Rules[2].ID != "fixture.validate.runner" {
+		t.Fatalf("snapshot rules=%+v", snapshot.Rules)
 	}
 
-	_, err := normalizeOptions(Options{
-		WorkDir:          workDir,
-		CollectorTempDir: filePath,
-	})
-	if !errors.Is(err, ErrInvalidCollectorTempDir) {
-		t.Fatalf("normalizeOptions(invalid collector temp dir) error=%v, want ErrInvalidCollectorTempDir", err)
+	if got := snapshot.Rules[0].References; len(got) != 2 ||
+		got[0].ID != "language.basics" || got[1].URL != "https://example.com/fixture/bad-input" {
+		t.Fatalf("catalog references=%+v", got)
 	}
-}
-
-func TestNormalizeOptionsCollectorTempDirCreatesMissingDirectory(t *testing.T) {
-	t.Parallel()
-
-	root := t.TempDir()
-	workDir := filepath.Join(root, "work")
-	if err := os.MkdirAll(workDir, 0o750); err != nil {
-		t.Fatalf("mkdir work dir: %v", err)
+	if got := snapshot.Rules[2].References; len(got) != 1 || got[0].URL != "https://example.com/runner" {
+		t.Fatalf("runner references=%+v", got)
 	}
 
-	options, err := normalizeOptions(Options{
-		WorkDir:          workDir,
-		CollectorTempDir: "collector-temp-missing",
+	encoded, err := json.Marshal(snapshot)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !json.Valid(encoded) {
+		t.Fatalf("snapshot JSON is invalid: %s", encoded)
+	}
+
+	repeated, err := CollectSnapshot(context.Background(), Options{
+		WorkDir: root,
+		Modules: []string{"example.com/fixture/provider"},
 	})
 	if err != nil {
-		t.Fatalf("normalizeOptions(missing collector temp dir) error: %v", err)
+		t.Fatalf("repeat CollectSnapshot() error: %v", err)
 	}
 
-	info, statErr := os.Stat(options.CollectorTempDir)
-	if statErr != nil {
-		t.Fatalf("stat collector temp dir: %v", statErr)
+	if !reflect.DeepEqual(snapshot, repeated) {
+		t.Fatalf("repeated snapshots differ:\nfirst=%+v\nsecond=%+v", snapshot, repeated)
 	}
 
-	if !info.IsDir() {
-		t.Fatalf("collector temp path=%q is not directory", options.CollectorTempDir)
+	filtered, err := CollectSnapshot(context.Background(), Options{
+		WorkDir: root,
+		Modules: []string{"example.com/fixture/provider"},
+		Scopes:  []string{"validate"},
+	})
+	if err != nil {
+		t.Fatalf("scope-filtered CollectSnapshot() error: %v", err)
 	}
+
+	if len(filtered.Rules) != 1 || filtered.Rules[0].ID != "fixture.validate.runner" {
+		t.Fatalf("scope-filtered snapshot rules=%+v", filtered.Rules)
+	}
+
+	// Exercise errors from factories and provider validation without changing the fixture module.
+	for _, fixture := range []struct {
+		name string // Subpackage name used by the generated import.
+		body string // Go source for the provider package.
+		want string // Error text expected from collection.
+	}{
+		{
+			name: "factoryerror",
+			body: `package factoryerror
+
+import (
+	"errors"
+
+	"github.com/woozymasta/lintkit/lint"
+)
+
+func NewLintProvider() (lint.Provider, error) {
+	return nil, errors.New("factory failure")
+}
+`,
+			want: "factory failure",
+		},
+		{
+			name: "typednil",
+			body: `package typednil
+
+import "github.com/woozymasta/lintkit/lint"
+
+type provider struct{}
+
+func (*provider) Register(lint.Registrar) error {
+	return nil
 }
 
-func TestFilterDiscoveredProvidersExcludesLintkitByDefault(t *testing.T) {
-	t.Parallel()
+func NewLintProvider() (lint.Provider, error) {
+	var value *provider
+	return value, nil
+}
+`,
+			want: "rule provider is nil",
+		},
+		{
+			name: "duplicate",
+			body: `package duplicate
 
-	filtered := filterDiscoveredProviders([]string{
-		"github.com/example/alpha/linting",
-		lintkitProviderImportPath,
-		"github.com/example/beta/linting",
-	}, false)
+import "github.com/woozymasta/lintkit/lint"
 
-	if len(filtered) != 2 {
-		t.Fatalf("len(filterDiscoveredProviders())=%d, want 2", len(filtered))
+func NewLintProvider() (lint.Provider, error) {
+	provider, err := lint.NewDiagnosticProvider(
+		lint.CodeCatalogConfig{
+			Module:     "duplicate",
+			CodePrefix: "DUP",
+		},
+		[]lint.CodeSpec{
+			{
+				Code:    1,
+				Name:    "same",
+				Message: "same",
+			},
+		},
+		func(string) (lint.Code, lint.Diagnostic) {
+			return 1, lint.Diagnostic{Message: "same"}
+		},
+	)
+	if err != nil {
+		return nil, err
 	}
 
-	for index := range filtered {
-		if filtered[index] == lintkitProviderImportPath {
-			t.Fatalf("filtered contains lintkit provider: %v", filtered)
+	return lint.ComposeProviders(provider, provider), nil
+}
+`,
+			want: "duplicate rule id",
+		},
+		{
+			name: "malformed",
+			body: `package malformed
+
+import "github.com/woozymasta/lintkit/lint"
+
+func NewLintProvider(string) (lint.Provider, error) {
+	return nil, nil
+}
+`,
+			want: "not enough arguments",
+		},
+	} {
+		writeFixtureFile(t, filepath.Join(root, fixture.name, "provider.go"), fixture.body)
+
+		_, err := CollectSnapshot(context.Background(), Options{
+			WorkDir: root,
+			Modules: []string{"example.com/fixture/" + fixture.name},
+		})
+		if err == nil || !strings.Contains(err.Error(), fixture.want) {
+			t.Errorf("CollectSnapshot(%s) error=%v, want containing %q", fixture.name, err, fixture.want)
 		}
 	}
-}
 
-func TestFilterDiscoveredProvidersIncludesLintkitWhenEnabled(t *testing.T) {
-	t.Parallel()
+	discovered, err := resolvePackages(context.Background(), root, nil)
+	if err != nil {
+		t.Fatalf("resolve discovered fixture packages: %v", err)
+	}
 
-	filtered := filterDiscoveredProviders([]string{
-		"github.com/example/alpha/linting",
-		lintkitProviderImportPath,
-	}, true)
-
-	if len(filtered) != 2 {
-		t.Fatalf("len(filterDiscoveredProviders(include))=%d, want 2", len(filtered))
+	if !slices.Contains(discovered, "example.com/fixture/provider") ||
+		slices.Contains(discovered, "example.com/fixture/malformed") {
+		t.Fatalf("discovered packages=%v, want valid factory and no malformed factory", discovered)
 	}
 }
 
-func TestDetectProviderImportPathsRejectsInvalidRegisterSignature(t *testing.T) {
-	t.Parallel()
-
-	root := t.TempDir()
-	providerDir := filepath.Join(root, "module", "linting")
-	if err := os.MkdirAll(providerDir, 0o750); err != nil {
-		t.Fatalf("mkdir provider dir: %v", err)
+// writeFixtureFile creates a fixture's parent directory and writes its contents.
+func writeFixtureFile(t *testing.T, path string, contents string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+		t.Fatal(err)
 	}
 
-	providerFile := filepath.Join(providerDir, "lint_rules.go")
-	providerBody := "package linting\n\n" +
-		"type LintRulesProvider struct{}\n\n" +
-		"func (provider LintRulesProvider) RegisterRules() {}\n"
-	if err := os.WriteFile(providerFile, []byte(providerBody), 0o600); err != nil {
-		t.Fatalf("write provider file: %v", err)
+	if err := os.WriteFile(path, []byte(contents), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// lintkitModuleRoot resolves the lintkit module from the test source location.
+func lintkitModuleRoot() (string, error) {
+	_, file, _, ok := runtime.Caller(0)
+	if !ok {
+		return "", errors.New("resolve collector test source path")
 	}
 
-	got := detectProviderImportPaths([]listedPackage{
-		{
-			ImportPath: "example.com/test/module/linting",
-			Dir:        providerDir,
-			GoFiles:    []string{"lint_rules.go"},
-		},
+	moduleRoot, err := filepath.Abs(filepath.Join(filepath.Dir(file), "..", "..", "..", ".."))
+	if err != nil {
+		return "", err
+	}
+
+	return filepath.Clean(moduleRoot), nil
+}
+
+// copyFixtureFile copies a fixture file without changing its contents.
+func copyFixtureFile(t *testing.T, source string, destination string) {
+	t.Helper()
+	input, err := os.Open(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := input.Close(); err != nil {
+			t.Errorf("Close() error: %v", err)
+		}
 	})
-	if len(got) != 0 {
-		t.Fatalf("len(detectProviderImportPaths())=%d, want 0", len(got))
+
+	contents, err := io.ReadAll(input)
+	if err != nil {
+		t.Fatal(err)
 	}
+
+	writeFixtureFile(t, destination, string(contents))
 }

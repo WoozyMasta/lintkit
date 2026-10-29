@@ -1,90 +1,57 @@
 # linting package
 
 `linting` is the upstream runtime package of `lintkit`.
+It combines native analyzer findings
+with executable rules under one immutable policy profile.
 
-If your application imports multiple lint-enabled modules
-and you want one combined lint run with one policy,
-this is the package you use.
+## Runtime flow
 
-## What you do in an application
+1. Create an engine with `NewEngine(...)` and register module providers.
+1. Compile one profile with `Engine.Compile(policy)` for a built `RunPolicy`,
+   or `Engine.CompileConfig(...)` for declarative config and overlays.
+1. For each target, call `profile.Prepare(ctx, target, options)`.
+1. Optionally call `plan.Decision(ctx, ruleID)` before expensive analysis.
+1. Call `plan.Run(ctx, RunInput{Findings, Content, Values})` once.
+1. Report `profile.Diagnostics()` separately
+   and evaluate `profile.ShouldFail(result)`.
 
-Minimal flow:
+`PreparedRun` is single-use. Independent plans may run concurrently
+against the same immutable engine/profile.
+Explicit `RunOptions.RuleIDs` preserve sorted engine rule order
+and filter both metadata-only findings and executable rules.
+Nil selects all rules; an empty list selects none.
+`plan.Decision` returns `ErrUnknownRuleID`
+for a known rule that was explicitly unselected.
 
-1. create engine;
-1. register providers from modules;
-1. build policy from config;
-1. run engine for target file/object;
-1. read diagnostics and runtime rule errors.
-
-## Core runtime API
-
-* `Engine` executes registered rules.
-* `Registry` stores validated `RuleSpec` and `ModuleSpec`.
-* `RunProfile` is canonical normalized execution profile.
-* `RunOptions` controls policy, filtering, and suppression behavior.
-* `RunResult` contains diagnostics, suppressed items, and rule errors.
-
-Helper constructor:
-
-* `NewEngineWithProviders(...)` creates engine and registers providers.
-
-## Policy model (config-facing)
+## Policy model
 
 `RunPolicyConfig` is the config-friendly model:
 
-* `exclude`: global path exclusions.
-* `rules[]`: ordered rule entries (`RunPolicyRuleConfig`).
-* `soft_unknown_selectors`: enable soft mode for unknown selectors.
-* `fail_on`: minimum severity that fails run result (`error` by default).
+* `exclude`: global target path exclusions;
+* `rules[]`: ordered selector entries (`*`, module, scope, ID or public code);
+* `soft_unknown_selectors`: report and skip unknown selectors when true;
+* `fail_on`: minimum severity that fails the result (`error` by default).
 
-Each `rules[]` entry has:
+Later matching entries override earlier entries per field.
+An entry's `exclude` matcher controls whether that entry applies;
+it does not skip the whole target. The last explicitly configured
+`soft_unknown_selectors` value wins across overlays.
 
-* `rule`: selector token;
-* optional `enabled`, `severity`, `options`;
-* optional `exclude` for this specific rule entry.
+## Input and finding ownership
 
-Evaluation order is top-to-bottom.
-If multiple entries match, later entries override earlier ones.
-`config.ShouldFail(result)` always treats runtime `RuleErrors` as critical.
+`RunInput.Content` and `Values` are borrowed read-only through
+the synchronous run.
+Runners receive a detached copy of their effective `RuleContext.Options`.
+The target path, kind and directory flag control policy and file-kind checks;
+finding paths control reporting and suppression.
+The runtime does not infer a second target policy from a cross-file finding.
 
-## Canonical profile flow
-
-For upstream tools, preferred flow is:
-
-* build one profile from config and overlays via `BuildRunProfile(...)`;
-* convert profile to low-level runtime wiring via `profile.Options()`;
-* execute with `Engine.RunWithProfile(...)`;
-* evaluate fail condition via `profile.ShouldFail(result)`.
-
-This keeps merge/compile/fail-threshold logic in one runtime API path.
-
-## Selector forms
-
-Supported selector forms:
-
-* `*`
-* `<module>.*`
-* `<module>.<scope>.*`
-* `<rule-id>`
-* `<CODE>`
-
-## Path matching
-
-`linting` is matcher-agnostic by design.
-
-Use `PathMatcher` implementations directly,
-or build them from glob patterns via `PathRulesCompiler(...)`.
-
-## Performance and repeated runs
-
-For repeated runs with the same policy, compile once:
-
-* `compiled, _ := policy.Compile(engine.Rules())`
-* pass `RunOptions{CompiledPolicy: compiled}`
-  to avoid repeated selector compilation.
-
-`BuildRunProfile(...)` already compiles policy once and returns ready profile
-for repeated runs.
+Metadata-only findings in `RunInput.Findings` are validated
+against registered non-executable rules and processed directly.
+Runner emissions must use their registered ID and code.
+Findings are processed in input order,
+followed by executable rules in stable ID order.
+Profile diagnostics never appear in per-target `RunResult` values.
 
 ## Related docs
 

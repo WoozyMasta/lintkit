@@ -1,83 +1,43 @@
 # lint package
 
-`lint` is the downstream API of `lintkit`.
+`lint` defines provider, rule, target, runner and diagnostic contracts.
+It does not execute lint checks; runtime execution is in `lintkit/linting`.
 
-If you write a module that has its own diagnostics,
-this is the package you import.
-It defines a common contract so any upstream application
-can register your rules and run them in one shared runtime.
+## Module integration
 
-This package does not execute lint checks.
-Runtime execution is in `lintkit/linting`.
+* Register stable `RuleSpec` metadata with `lint.Registrar` from a provider.
+* Implement `RuleRunner` for executable rules or `DiagnosticProvider`
+  for native analyzers that emit normalized findings directly.
+* Use `CodeSpec` and `CodeCatalog` when local numeric codes
+  are the source of rule identity.
+  Each catalog entry needs an explicit stable name or full ID.
 
-## What you do in a module
+`RuleContext` supplies a `Target`, borrowed read-only `Content` and `Values`,
+and detached rule-specific `Options`.
+Runners are synchronous and must not retain the context
+or emitter after `Check` returns.
+Independent runs may call the same runner concurrently,
+so implementations must be concurrency-safe.
 
-Minimal flow:
+## Findings and metadata
 
-1. describe rules (`RuleSpec`);
-1. expose provider (`RuleProvider`) that registers those rules;
-1. map your module diagnostics to shared `lint.Diagnostic`.
+`Diagnostic` supports severity, a primary range,
+related locations and the stable `deprecated` and `unnecessary` tags.
+`RuleSpec.References` carries ordered rule references
+with an optional ID, URL and title.
+`ModuleSpec.DocumentationURL` identifies module documentation.
+Runtime validates finding identity and fills registered codes,
+default messages and target path data before suppression and reporting.
 
-That is enough for upstream integration.
+Options are serialization-compatible trees: nil, booleans, strings,
+finite numbers, `json.Number`, `[]any` and `map[string]any`.
+Catalog and policy boundaries validate and detach option values.
 
-## Core contracts
+## Failure helpers
 
-* `RuleSpec` is rule metadata.
-* `Diagnostic` is one normalized finding.
-* `RunContext` carries target path/kind and module runtime values.
-* `RuleRunner` is one executable rule callback.
-* `RuleProvider`/`RuleRegistrar` are registration interfaces.
-* `ComposeProviders(...)` combines nested providers in one declared order.
-
-## Utility helper
-
-Use `ErrorFromDiagnostics(...)` when you need simple CLI/CI fail mode
-without full runtime policy logic:
-
-* pass your diagnostics slice;
-* choose threshold (`error`, `warning`, `info`, `notice`);
-* get `nil` when threshold is not reached, or `*DiagnosticsError` otherwise.
-
-## Message vs description
-
-`RuleSpec.Message` is the runtime diagnostic text.
-
-`RuleSpec.Description` is documentation text.
-It can be multiline and may include markdown-style formatting.
-
-Catalog flow follows the same split:
-
-* `CodeSpec.Message` is required and used for rule message generation.
-* `CodeSpec.Description` is optional detailed docs text.
-* `CodeSpec.Rule` accepts only `CodeRuleOverride` (narrow metadata override),
-  not full `RuleSpec`.
-
-## Optional helper: catalog model
-
-Use `CodeSpec` + `CodeCatalog` if your module already has stable numeric codes
-and you want less boilerplate.
-
-What catalog gives you:
-
-* public short code generation (`PREFIX2001`);
-* default rule id generation from module/scope/description;
-* one place to keep code metadata.
-* explicit unknown-code handling (`RuleID(code)` returns error).
-
-`CodeCatalogConfig.ScopeDescriptions`
-is required for scopes used by catalog rows,
-so scope docs are always available in generated reports.
-
-## Runtime values and suppressions
-
-Use `SetRunValue`/`GetRunValue` to pass precomputed module data
-(AST, indexes, etc.) through run context without repeated parsing.
-Use namespaced keys in `module.key` form (for example `module_alpha.ast`)
-to avoid cross-module collisions.
-
-Inline suppression parsing stays module-specific.
-Module code parses comments and passes compiled suppression data
-via shared suppression contracts.
+Use `ErrorFromDiagnostics(...)` for threshold-based CLI/CI failure
+without a runtime profile.
+Runtime `RuleErrors` remain critical failures in `Profile.ShouldFail`.
 
 ## Related docs
 

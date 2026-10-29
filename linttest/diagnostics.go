@@ -6,6 +6,7 @@ package linttest
 
 import (
 	"fmt"
+	"reflect"
 	"testing"
 
 	"github.com/woozymasta/lintkit/lint"
@@ -62,7 +63,7 @@ func ValidateDiagnosticsEqual(
 	}
 
 	for index := range wantSorted {
-		if gotSorted[index] == wantSorted[index] {
+		if reflect.DeepEqual(gotSorted[index], wantSorted[index]) {
 			continue
 		}
 

@@ -2,7 +2,6 @@
 // Copyright (c) 2026 WoozyMasta
 // Source: github.com/woozymasta/lintkit
 
-// Package registryio provides snapshot IO helpers for lintkit CLI internals.
 package registryio
 
 import (
@@ -65,6 +64,7 @@ func readSnapshotPayload(
 func decodeSnapshot(payload []byte) (lint.RegistrySnapshot, error) {
 	var snapshot lint.RegistrySnapshot
 	if err := json.Unmarshal(payload, &snapshot); err != nil {
+		// Use YAML only when the stricter JSON decoder rejects the payload.
 		if yamlErr := yaml.Unmarshal(payload, &snapshot); yamlErr != nil {
 			return lint.RegistrySnapshot{}, fmt.Errorf(
 				"decode snapshot json/yaml: json=%v yaml=%v",

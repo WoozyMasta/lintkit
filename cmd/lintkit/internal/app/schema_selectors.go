@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/woozymasta/lintkit/lint"
+	"github.com/woozymasta/lintkit/linting"
 )
 
 // buildSelectorEnum builds ordered selector enum and reports whether enum is enabled.
@@ -18,6 +19,7 @@ func buildSelectorEnum(
 ) ([]string, bool) {
 	modes := normalizeSelectorModes(rawModes)
 	if modes["none"] {
+		// Explicitly disabling selector completion takes precedence over other modes.
 		return nil, false
 	}
 
@@ -31,6 +33,7 @@ func buildSelectorEnum(
 // normalizeSelectorModes normalizes repeated selector mode tokens.
 func normalizeSelectorModes(rawModes []string) map[string]bool {
 	if len(rawModes) == 0 {
+		// No selector flags preserve the default of including every selector kind.
 		return map[string]bool{"all": true}
 	}
 
@@ -45,6 +48,7 @@ func normalizeSelectorModes(rawModes []string) map[string]bool {
 	}
 
 	if len(modes) == 0 {
+		// Treat a list of blank values like an omitted selector list.
 		modes["all"] = true
 	}
 
@@ -61,17 +65,12 @@ func collectAllSelectorEnum(snapshot lint.RegistrySnapshot) []string {
 	values := make(map[string]struct{}, len(snapshot.Rules)*2+len(snapshot.Modules)+1)
 	values["*"] = struct{}{}
 
-	for index := range snapshot.Modules {
-		module := strings.TrimSpace(snapshot.Modules[index].ID)
-		if module == "" {
+	for index := range snapshot.Rules {
+		rule := snapshot.Rules[index]
+		if !isSelectablePolicyRule(rule) {
 			continue
 		}
 
-		values[module+".*"] = struct{}{}
-	}
-
-	for index := range snapshot.Rules {
-		rule := snapshot.Rules[index]
 		id := strings.TrimSpace(rule.ID)
 		if id != "" {
 			values[id] = struct{}{}
@@ -108,24 +107,20 @@ func collectExplicitSelectorEnum(
 	}
 
 	if modes["module"] {
-		for index := range snapshot.Modules {
-			module := strings.TrimSpace(snapshot.Modules[index].ID)
-			if module == "" {
-				continue
-			}
-
-			values[module+".*"] = struct{}{}
-		}
-
 		for index := range snapshot.Rules {
-			module := strings.TrimSpace(snapshot.Rules[index].Module)
+			rule := snapshot.Rules[index]
+			if !isSelectablePolicyRule(rule) {
+				continue
+			}
+
+			module := strings.TrimSpace(rule.Module)
 			if module == "" {
 				continue
 			}
 
 			values[module+".*"] = struct{}{}
 
-			scope := strings.TrimSpace(snapshot.Rules[index].Scope)
+			scope := strings.TrimSpace(rule.Scope)
 			if scope != "" {
 				values[module+"."+scope+".*"] = struct{}{}
 			}
@@ -134,7 +129,12 @@ func collectExplicitSelectorEnum(
 
 	if modes["id"] {
 		for index := range snapshot.Rules {
-			id := strings.TrimSpace(snapshot.Rules[index].ID)
+			rule := snapshot.Rules[index]
+			if !isSelectablePolicyRule(rule) {
+				continue
+			}
+
+			id := strings.TrimSpace(rule.ID)
 			if id == "" {
 				continue
 			}
@@ -145,7 +145,12 @@ func collectExplicitSelectorEnum(
 
 	if modes["code"] {
 		for index := range snapshot.Rules {
-			code := strings.TrimSpace(snapshot.Rules[index].Code)
+			rule := snapshot.Rules[index]
+			if !isSelectablePolicyRule(rule) {
+				continue
+			}
+
+			code := strings.TrimSpace(rule.Code)
 			if code == "" {
 				continue
 			}
@@ -155,6 +160,12 @@ func collectExplicitSelectorEnum(
 	}
 
 	return sortedMapKeys(values)
+}
+
+// isSelectablePolicyRule excludes diagnostics absent from application engines.
+func isSelectablePolicyRule(rule lint.RuleSpec) bool {
+	serviceModuleID := linting.ServiceModuleSpec().ID
+	return rule.Module != serviceModuleID && !strings.HasPrefix(rule.ID, serviceModuleID+".")
 }
 
 // sortedMapKeys returns sorted string keys from set-like map.

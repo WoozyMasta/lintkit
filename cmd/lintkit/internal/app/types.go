@@ -5,76 +5,67 @@
 package app
 
 import (
+	"context"
 	"io"
 )
 
 // Runner executes CLI operations with custom IO streams.
 type Runner struct {
-	Stdin  io.Reader
-	Stdout io.Writer
-	Stderr io.Writer
+	Context context.Context // Optional cancellation context; nil uses context.Background.
+	Stdin   io.Reader       // Supplies input to commands that read registry snapshots.
+	Stdout  io.Writer       // Receives rendered output.
+	Stderr  io.Writer       // Receives warnings, diagnostics, and errors.
 }
 
 // MarkdownRenderOptions groups markdown template and layout options.
 type MarkdownRenderOptions struct {
-	TemplateName        string
-	TemplatePath        string
-	DocumentTitle       string
-	DocumentDescription string
-	ExampleFormat       string
-	TOCMode             string
-	FooterToolName      string
-	FooterToolURL       string
-	FooterVersion       string
-	FooterCommit        string
-	WrapWidth           int
+	TemplateName        string // Selects the built-in markdown template.
+	TemplatePath        string // Overrides the built-in template with a file.
+	DocumentTitle       string // Replaces the rendered document title.
+	DocumentDescription string // Replaces the rendered document description.
+	ExampleFormat       string // Adds a policy example in JSON or YAML.
+	TOCMode             string // Controls table-of-contents rendering.
+	WrapWidth           int    // Sets the wrap width for plain text fields.
 }
 
 // ProviderCollectOptions groups provider collection input.
 type ProviderCollectOptions struct {
-	WorkDir             string
-	CollectorTempDir    string
-	Modules             []string
-	Scopes              []string
-	Stages              []string
-	IncludeLintkitRules bool
-	KeepCollector       bool
-	SoftProviders       bool
+	WorkDir          string   // Root directory used for provider discovery.
+	CollectorTempDir string   // Directory for generated collector source; empty uses system temp.
+	Modules          []string // Explicit provider package import paths.
+	Scopes           []string // Optional provider scope filters.
+	KeepCollector    bool     // Retains generated source after collection.
 }
 
 // SnapshotCommandOptions groups snapshot output behavior.
 type SnapshotCommandOptions struct {
-	EnableServiceDiagnostics *bool
-	Format                   string
-	Check                    bool
+	EnableServiceDiagnostics *bool  // Overrides the default service diagnostics setting when non-nil.
+	Format                   string // Selects JSON or YAML output; empty infers from the output path.
+	Check                    bool   // Compares rendered output with the existing output file.
 }
 
 // DocCommandOptions groups markdown doc behavior.
 type DocCommandOptions struct {
-	Markdown MarkdownRenderOptions
-	Check    bool
+	Markdown MarkdownRenderOptions // Controls markdown template and layout.
+	Check    bool                  // Compares rendered output with the existing output file.
 }
 
 // SchemaCommandOptions groups policy schema output behavior.
 type SchemaCommandOptions struct {
-	Format   string
-	Selector []string
-	Check    bool
+	Format   string   // Selects JSON or YAML output; empty infers from the output path.
+	Selector []string // Selects which policy selector kinds appear in the schema enum.
+	Check    bool     // Compares rendered output with the existing output file.
 }
 
 // renderOptions stores normalized render behavior.
 type renderOptions struct {
-	Format              string
-	TemplateName        string
-	TemplatePath        string
-	DocumentTitle       string
-	DocumentDescription string
-	ExampleFormat       string
-	TOCMode             string
-	FooterToolName      string
-	FooterToolURL       string
-	FooterVersion       string
-	FooterCommit        string
-	WrapWidth           int
-	Pretty              bool
+	Format              string // Selects the serialized or rendered output format.
+	TemplateName        string // Selects the built-in markdown template.
+	TemplatePath        string // Overrides the built-in template with a file.
+	DocumentTitle       string // Replaces the rendered document title.
+	DocumentDescription string // Replaces the rendered document description.
+	ExampleFormat       string // Adds a policy example in JSON or YAML.
+	TOCMode             string // Controls table-of-contents rendering.
+	WrapWidth           int    // Sets the wrap width for plain text fields.
+	Pretty              bool   // Enables indented JSON output.
 }

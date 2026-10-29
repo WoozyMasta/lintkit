@@ -16,8 +16,8 @@ func TestValidateCatalogContract(t *testing.T) {
 	t.Parallel()
 
 	catalog := []lint.CodeSpec{
-		lint.ErrorCodeSpec(1001, "parse", "unexpected token"),
-		lint.WarningCodeSpec(1002, "parse", "autofix inserted semicolon"),
+		lint.ErrorCodeSpec(1001, "parse", "unexpected-token", "unexpected token"),
+		lint.WarningCodeSpec(1002, "parse", "autofix-inserted-semicolon", "autofix inserted semicolon"),
 	}
 	ruleSpecs := []lint.RuleSpec{
 		{
@@ -53,12 +53,29 @@ func TestValidateCatalogContract(t *testing.T) {
 	}
 }
 
+func TestValidateCatalogContractDefaultsSeverityToWarning(t *testing.T) {
+	catalog := []lint.CodeSpec{{Code: 1001, Name: "rule", Message: "rule"}}
+	rules := []lint.RuleSpec{{
+		ID:              "alpha.rule",
+		Module:          "alpha",
+		Message:         "rule",
+		DefaultSeverity: lint.SeverityWarning,
+	}}
+	if err := ValidateCatalogContract(
+		"alpha", catalog, rules, func(lint.Code) string {
+			return "alpha.rule"
+		},
+	); err != nil {
+		t.Fatalf("ValidateCatalogContract() error=%v", err)
+	}
+}
+
 func TestValidateCatalogContractDuplicateCode(t *testing.T) {
 	t.Parallel()
 
 	catalog := []lint.CodeSpec{
-		lint.ErrorCodeSpec(1001, "parse", "unexpected token"),
-		lint.WarningCodeSpec(1001, "parse", "duplicate code"),
+		lint.ErrorCodeSpec(1001, "parse", "unexpected-token", "unexpected token"),
+		lint.WarningCodeSpec(1001, "parse", "duplicate-code", "duplicate code"),
 	}
 	ruleSpecs := []lint.RuleSpec{
 		{
@@ -92,7 +109,7 @@ func TestValidateCatalogContractUnknownRuleID(t *testing.T) {
 	t.Parallel()
 
 	catalog := []lint.CodeSpec{
-		lint.ErrorCodeSpec(1001, "parse", "unexpected token"),
+		lint.ErrorCodeSpec(1001, "parse", "unexpected-token", "unexpected token"),
 	}
 	ruleSpecs := []lint.RuleSpec{
 		{
@@ -116,7 +133,7 @@ func TestValidateCatalogContractNonNormalizedFileKinds(t *testing.T) {
 	t.Parallel()
 
 	catalog := []lint.CodeSpec{
-		lint.ErrorCodeSpec(1001, "parse", "unexpected token"),
+		lint.ErrorCodeSpec(1001, "parse", "unexpected-token", "unexpected token"),
 	}
 	ruleSpecs := []lint.RuleSpec{
 		{
@@ -144,13 +161,13 @@ func TestValidateCodeCatalogContract(t *testing.T) {
 		lint.CodeCatalogConfig{
 			Module:     "alpha",
 			CodePrefix: "ALPHA",
-			ScopeDescriptions: map[lint.Stage]string{
-				"parse": "Parser diagnostics.",
-			},
 		},
-		[]lint.CodeSpec{
-			lint.ErrorCodeSpec(1001, "parse", "unexpected token"),
-		},
+		[]lint.CodeSpec{{
+			Code:    1001,
+			Name:    "unexpected-token",
+			Scope:   "parse",
+			Message: "unexpected token",
+		}},
 	)
 	if err != nil {
 		t.Fatalf("NewCodeCatalog() error: %v", err)

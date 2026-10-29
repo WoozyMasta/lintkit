@@ -3,65 +3,14 @@
 // Source: github.com/woozymasta/lintkit
 
 /*
-Package lint provides downstream lint contracts and helper primitives.
+Package lint defines downstream diagnostic, rule metadata and provider contracts.
 
-Use this package in modules that own diagnostics and rule metadata.
-It does not execute lint checks.
+Analyzers can register metadata-only rules through [DiagnosticProvider]
+and convert native findings without importing the runtime package.
+Executable rules implement [RuleRunner] and register through [ProviderFunc].
 
-RunContext value keys use namespaced form "module.key" to avoid
-cross-module collisions in shared runtime state.
-
-Quick start: define lazy catalog handle without panic
-
-	import "github.com/woozymasta/lintkit/lint"
-
-	var catalogHandle = lint.NewCodeCatalogHandle(lint.CodeCatalogConfig{
-		Module:            "module_alpha",
-		CodePrefix:        "ALPHA",
-		ScopeDescriptions: map[lint.Stage]string{"parse": "Parser diagnostics."},
-	}, []lint.CodeSpec{
-		lint.ErrorCodeSpec(1001, "parse", "unexpected token"),
-	})
-
-Quick start: build unified register+attach binding
-
-	type itemDiagnostic struct {
-		Code    lint.Code
-		Message string
-	}
-
-	catalog, err := catalogHandle.Catalog()
-	if err != nil {
-		return err
-	}
-
-	binding, err := lint.NewCodeCatalogBinding(
-		lint.CodeCatalogBindingConfig[itemDiagnostic]{
-			RunValueKey: "module_alpha.by_code",
-			Catalog:     catalog,
-			CodeFromDiagnostic: func(item itemDiagnostic) lint.Code {
-				return item.Code
-			},
-			DiagnosticToLint: func(item itemDiagnostic) lint.Diagnostic {
-				return lint.Diagnostic{
-					Message: item.Message,
-				}
-			},
-			UnknownCodePolicy: lint.UnknownCodeDrop,
-		},
-	)
-	if err != nil {
-		return err
-	}
-
-Quick start: attach precomputed module data to run context
-
-	_ = binding.Attach(&runContext, diagnostics)
-
-Quick start: fail utility flow by diagnostics threshold
-
-	if err := lint.ErrorFromDiagnostics(diagnostics, lint.SeverityError); err != nil {
-		return err
-	}
+Rule catalogs use explicit stable names or full IDs.
+Options are serializable trees composed of scalar values, []any and map[string]any;
+the package validates and detaches these values at ownership boundaries.
 */
 package lint

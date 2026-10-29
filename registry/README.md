@@ -1,31 +1,23 @@
 # registry package
 
-`registry` is the programmatic API for building lint rule snapshots in code.
-
-Use this package when your application already imports provider packages
-and you want to collect one deterministic `lint.RegistrySnapshot`
-without going through CLI commands.
-
-The package is intentionally small.
-It focuses on provider registration and snapshot assembly only.
-
-## Core API
-
-* `SnapshotFromProviders(...)` builds a snapshot from providers.
-* `RegisterProviders(...)` registers providers into an existing engine.
-* `SnapshotFromEngine(...)` exports snapshot from an existing engine.
-
-## Typical usage
+`registry` builds deterministic `lint.RegistrySnapshot` values
+from already constructed providers or an immutable engine.
 
 ```go
-snapshot, err := registry.SnapshotFromProviders(
-    modulea.LintRulesProvider{},
-    moduleb.LintRulesProvider{},
-)
+provider, err := modulelint.NewLintProvider()
+if err != nil {
+    return err
+}
+
+snapshot, err := registry.SnapshotFromProviders(provider)
 if err != nil {
     return err
 }
 ```
 
-If you need source-root discovery, toolchain-based collection,
-or markdown generation, use `cmd/lintkit`.
+`SnapshotFromProviders` uses the same `linting.NewEngine`
+validation as runtime construction.
+Duplicate IDs, codes and conflicting module metadata return an error.
+Snapshot collection registers metadata only and does not execute rules.
+
+For source-root discovery and documentation rendering, use `cmd/lintkit`.

@@ -25,6 +25,12 @@ const (
 	defaultDocumentDescription = "This document contains the current registry of lint rules."
 )
 
+// snapshotAnchorRef identifies the rendered element that owns an anchor.
+type snapshotAnchorRef struct {
+	kind  string // Element kind, such as module, scope, or rule.
+	label string // Human-readable module, scope, or rule identifier.
+}
+
 // Snapshot renders markdown snapshot by built-in or file template.
 func Snapshot(
 	snapshot lint.RegistrySnapshot,
@@ -73,11 +79,6 @@ func Snapshot(
 		view.ExampleContent = content
 	}
 
-	view.FooterToolName = strings.TrimSpace(options.FooterToolName)
-	view.FooterToolURL = strings.TrimSpace(options.FooterToolURL)
-	view.FooterVersion = strings.TrimSpace(options.FooterVersion)
-	view.FooterCommit = strings.TrimSpace(options.FooterCommit)
-
 	var output bytes.Buffer
 	if err := tmpl.Execute(&output, view); err != nil {
 		return nil, fmt.Errorf("execute markdown template: %w", err)
@@ -116,10 +117,13 @@ func BuiltinTemplate(name string) (string, error) {
 	switch strings.ToLower(strings.TrimSpace(name)) {
 	case "", "list":
 		return markdownListTemplate, nil
+
 	case "table":
 		return markdownTableTemplate, nil
+
 	case "html":
 		return markdownHTMLTemplate, nil
+
 	default:
 		return "", fmt.Errorf("unsupported markdown template %q", name)
 	}
@@ -149,6 +153,7 @@ func buildMarkdownView(
 	copy(rules, ordered.Rules)
 
 	modules := make([]Module, 0, 8)
+	// Ordered rules let each module and scope be appended in one pass.
 	for index := range rules {
 		moduleID := strings.TrimSpace(rules[index].Module)
 		if moduleID == "" {
@@ -171,6 +176,7 @@ func buildMarkdownView(
 				module.Description = strings.TrimSpace(
 					normalizeLineEndings(meta.Description),
 				)
+				module.DocumentationURL = strings.TrimSpace(meta.DocumentationURL)
 			}
 
 			modules = append(modules, module)
@@ -201,6 +207,7 @@ func buildMarkdownView(
 	switch normalizedTOCMode {
 	case "always":
 		showTOC = len(modules) > 0
+
 	case "auto":
 		showTOC = len(modules) > 1
 	}
@@ -212,11 +219,6 @@ func buildMarkdownView(
 		ShowScopeTOC: normalizedTOCMode != "off",
 		WrapWidth:    normalizeWrapWidth(wrapWidth),
 	}
-}
-
-type snapshotAnchorRef struct {
-	kind  string
-	label string
 }
 
 // SnapshotAnchorWarnings returns deterministic anchor collision warnings.
@@ -248,6 +250,7 @@ func SnapshotAnchorWarnings(
 			scope := module.Scopes[scopeIndex]
 			scopeAnchor := markdownHeadingAnchor(scope.ID)
 			if htmlTemplate {
+				// HTML templates use explicit scope anchors instead of heading-derived IDs.
 				scopeAnchor = scope.Anchor
 			}
 
@@ -277,6 +280,7 @@ func SnapshotAnchorWarnings(
 		return nil
 	}
 
+	// Map iteration is unordered; sorting keeps warning output deterministic.
 	slices.Sort(duplicateAnchors)
 	warnings := make([]string, 0, len(duplicateAnchors))
 	for anchorIndex := range duplicateAnchors {
@@ -318,7 +322,7 @@ func OrderedSnapshot(snapshot lint.RegistrySnapshot) lint.RegistrySnapshot {
 	}
 }
 
-// sortRuleSpecs applies deterministic rule ordering for render output.
+// sortRuleSpecs orders rules by module, scope, valid numeric code, ID, and message.
 func sortRuleSpecs(specs []lint.RuleSpec) {
 	slices.SortStableFunc(specs, func(left lint.RuleSpec, right lint.RuleSpec) int {
 		if left.Module != right.Module {
@@ -419,8 +423,8 @@ func markdownTOCList(modules []Module) string {
 	}
 
 	lines := make([]string, 0, len(modules)*2)
-	for index := range modules {
-		moduleID := strings.TrimSpace(modules[index].ID)
+	for _, module := range modules {
+		moduleID := strings.TrimSpace(module.ID)
 		if moduleID == "" {
 			continue
 		}
@@ -428,11 +432,11 @@ func markdownTOCList(modules []Module) string {
 		lines = append(
 			lines,
 			"* ["+moduleID+"](#"+markdownHeadingAnchor(moduleID)+") ("+
-				strconv.Itoa(modules[index].RuleCount)+")",
+				strconv.Itoa(module.RuleCount)+")",
 		)
 
-		for scopeIndex := range modules[index].Scopes {
-			scopeID := strings.TrimSpace(modules[index].Scopes[scopeIndex].ID)
+		for _, scope := range module.Scopes {
+			scopeID := strings.TrimSpace(scope.ID)
 			scopeAnchor := markdownHeadingAnchor(scopeID)
 			if scopeID == "" || scopeAnchor == "" {
 				continue
@@ -441,7 +445,7 @@ func markdownTOCList(modules []Module) string {
 			lines = append(
 				lines,
 				"  * ["+scopeID+"](#"+scopeAnchor+") ("+
-					strconv.Itoa(modules[index].Scopes[scopeIndex].RuleCount)+")",
+					strconv.Itoa(scope.RuleCount)+")",
 			)
 		}
 	}

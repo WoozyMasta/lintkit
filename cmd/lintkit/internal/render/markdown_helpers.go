@@ -20,6 +20,7 @@ func markdownTemplateFuncs() template.FuncMap {
 	return template.FuncMap{
 		"anchor":             markdownHeadingAnchor,
 		"blockquote":         markdownBlockQuote,
+		"codeSpan":           markdownCodeSpan,
 		"defaultEnabled":     markdownDefaultEnabled,
 		"defaultEnabledText": markdownDefaultEnabledText,
 		"descriptionText":    markdownDescriptionText,
@@ -33,12 +34,77 @@ func markdownTemplateFuncs() template.FuncMap {
 		"jsonPretty":         templatePrettyJSON,
 		"md":                 markdownEscape,
 		"richText":           templateHTMLRichText,
+		"references":         markdownReferences,
 		"ruleHeading":        markdownRuleHeading,
 		"sentenceCase":       sentenceCase,
 		"tocList":            markdownTOCList,
 		"wrap":               wrapText,
 		"wrapText":           wrapText,
 	}
+}
+
+// markdownReferences renders each ordered reference as one safe literal list item.
+func markdownReferences(references []lint.Reference) string {
+	lines := make([]string, 0, len(references)*3+1)
+	for _, reference := range references {
+		fields := []struct {
+			name  string
+			value string
+		}{
+			{name: "ID", value: reference.ID},
+			{name: "URL", value: reference.URL},
+			{name: "Title", value: reference.Title},
+		}
+
+		items := make([]string, 0, len(fields))
+		for _, field := range fields {
+			if strings.TrimSpace(field.value) == "" {
+				continue
+			}
+
+			items = append(items, field.name+": "+markdownCodeSpan(field.value))
+		}
+		if len(items) == 0 {
+			continue
+		}
+
+		if len(lines) == 0 {
+			lines = append(lines, "* References:")
+		}
+		lines = append(lines, "  * "+strings.Join(items, "; "))
+	}
+
+	return strings.Join(lines, "\n")
+}
+
+// markdownCodeSpan formats untrusted display text as a literal Markdown code span.
+func markdownCodeSpan(value string) string {
+	value = strings.Join(strings.Fields(normalizeLineEndings(value)), " ")
+	if value == "" {
+		return "``"
+	}
+
+	maxRun := 0
+	for index := 0; index < len(value); {
+		if value[index] != '`' {
+			index++
+			continue
+		}
+
+		start := index
+		for index < len(value) && value[index] == '`' {
+			index++
+		}
+		maxRun = max(maxRun, index-start)
+	}
+
+	delimiter := strings.Repeat("`", maxRun+1)
+	if strings.HasPrefix(value, " ") || strings.HasSuffix(value, " ") ||
+		strings.HasPrefix(value, "`") || strings.HasSuffix(value, "`") {
+		value = " " + value + " "
+	}
+
+	return delimiter + value + delimiter
 }
 
 // markdownBlockQuote formats plain text as markdown blockquote.
@@ -140,7 +206,9 @@ func markdownHeadingAnchor(value string) string {
 		case unicode.IsLetter(item), unicode.IsDigit(item), item == '_':
 			builder.WriteRune(item)
 			lastDash = false
+
 		case unicode.IsSpace(item), item == '-':
+			// Collapse repeated separators and discard leading ones.
 			if lastDash || builder.Len() == 0 {
 				continue
 			}

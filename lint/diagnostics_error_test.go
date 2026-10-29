@@ -12,13 +12,12 @@ import (
 func TestErrorFromDiagnosticsDefaultThreshold(t *testing.T) {
 	t.Parallel()
 
-	diagnostics := []Diagnostic{
-		{
-			RuleID:   "module_alpha.parse.a001",
-			Severity: SeverityWarning,
-			Message:  "warning",
-		},
-	}
+	diagnostics := make([]Diagnostic, 0, 2)
+	diagnostics = append(diagnostics, Diagnostic{
+		RuleID:   "module_alpha.parse.a001",
+		Severity: SeverityWarning,
+		Message:  "warning",
+	})
 
 	if err := ErrorFromDiagnostics(diagnostics, ""); err != nil {
 		t.Fatalf("ErrorFromDiagnostics(default threshold) error=%v, want nil", err)

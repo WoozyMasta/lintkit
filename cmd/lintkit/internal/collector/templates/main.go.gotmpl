@@ -1,181 +1,83 @@
 package main
 
 import (
-	"errors"
 	"encoding/json"
 	"fmt"
 	"os"
-	"reflect"
-	"strings"
 
 	"github.com/woozymasta/lintkit/lint"
-	linting "github.com/woozymasta/lintkit/linting"
+	"github.com/woozymasta/lintkit/linting"
 {{- range .Imports }}
-	{{ .Alias }} "{{ .Path }}"
+	{{ .Alias }} {{ printf "%q" .Path }}
 {{- end }}
 )
 
+// main constructs providers and writes one metadata snapshot to stdout.
 func main() {
-	strictProviders := {{ .StrictProviders }}
-	engine := linting.NewEngine()
-	registrar := collectorRegistrar{
-		engine:          engine,
-		strictProviders: strictProviders,
-	}
-	providers := make([]lint.RuleProvider, 0, {{ len .Imports }})
+	providers := make([]lint.Provider, 0, {{ len .Imports }})
 {{- range .Imports }}
-	var {{ .Alias }}Provider {{ .Alias }}.LintRulesProvider
-	if provider, ok := any({{ .Alias }}Provider).(lint.RuleProvider); ok {
-		providers = append(providers, provider)
-	} else if provider, ok := any(&{{ .Alias }}Provider).(lint.RuleProvider); ok {
-		providers = append(providers, provider)
-	} else {
-		_, _ = fmt.Fprintf(
-			os.Stderr,
-			"provider %q has LintRulesProvider, but it does not implement lint.RuleProvider\n",
-			"{{ .Path }}",
-		)
-		os.Exit(1)
+	{{ .Alias }}Provider, err := {{ .Alias }}.NewLintProvider()
+	if err != nil {
+		fail({{ printf "%q" (printf "construct provider %s" .Path) }}, err)
 	}
+
+	var {{ .Alias }}Typed lint.Provider = {{ .Alias }}Provider
+	providers = append(providers, {{ .Alias }}Typed)
 {{- end }}
 
-{{- if .Stages }}
-	stageFilters := []lint.Stage{
-{{- range .Stages }}
-		lint.Stage({{ printf "%q" . }}),
-{{- end }}
+	engine, err := linting.NewEngine(providers...)
+	if err != nil {
+		fail("construct engine", err)
 	}
-	if err := lint.RegisterRuleProvidersByStage(registrar, stageFilters, providers...); err != nil {
-		_, _ = fmt.Fprintf(os.Stderr, "register providers by stage: %v\n", err)
-		os.Exit(1)
-	}
-{{- else if .Scopes }}
-	scopeFilters := []string{
+
+	snapshot := engine.Snapshot()
+{{- if .Scopes }}
+	snapshot = filterSnapshot(snapshot, []string{
 {{- range .Scopes }}
 		{{ printf "%q" . }},
 {{- end }}
-	}
-	if err := lint.RegisterRuleProvidersByScope(registrar, scopeFilters, providers...); err != nil {
-		_, _ = fmt.Fprintf(os.Stderr, "register providers by scope: %v\n", err)
-		os.Exit(1)
-	}
-{{- else }}
-	if err := lint.RegisterRuleProviders(registrar, providers...); err != nil {
-		_, _ = fmt.Fprintf(os.Stderr, "register providers: %v\n", err)
-		os.Exit(1)
-	}
+	})
 {{- end }}
-
-	snapshot := engine.Snapshot()
 	if err := json.NewEncoder(os.Stdout).Encode(snapshot); err != nil {
-		_, _ = fmt.Fprintf(os.Stderr, "encode snapshot: %v\n", err)
-		os.Exit(1)
+		fail("encode snapshot", err)
 	}
 }
 
-type collectorRegistrar struct {
-	engine          *linting.Engine
-	strictProviders bool
+// fail writes an operation error to stderr and exits unsuccessfully.
+func fail(operation string, err error) {
+	_, _ = fmt.Fprintf(os.Stderr, "%s: %v\n", operation, err)
+	os.Exit(1)
 }
 
-func (registrar collectorRegistrar) RegisterModule(spec lint.ModuleSpec) error {
-	return registrar.engine.RegisterModule(spec)
-}
+// filterSnapshot retains matching rules and their module descriptors.
+func filterSnapshot(snapshot lint.RegistrySnapshot, scopes []string) lint.RegistrySnapshot {
+	selected := make(map[string]struct{}, len(scopes))
+	for _, scope := range scopes {
+		selected[scope] = struct{}{}
+	}
 
-func (registrar collectorRegistrar) Register(runners ...lint.RuleRunner) error {
-	for index := range runners {
-		runner := runners[index]
-		if runner == nil {
-			return linting.ErrNilRuleRunner
-		}
+	rules := make([]lint.RuleSpec, 0, len(snapshot.Rules))
+	modules := make(map[string]struct{})
 
-		spec := runner.RuleSpec()
-		if existing, exists := registrar.engine.Rule(spec.ID); exists {
-			if equalRuleSpec(existing, spec) {
-				continue
-			}
-
-			if registrar.strictProviders {
-				return fmt.Errorf("%w: %q", linting.ErrDuplicateRuleID, spec.ID)
-			}
-
+	for _, rule := range snapshot.Rules {
+		if _, ok := selected[rule.Scope]; !ok {
 			continue
 		}
 
-		if err := registrar.engine.Register(runner); err != nil {
-			if !registrar.strictProviders && (errors.Is(err, linting.ErrDuplicateRuleID) || errors.Is(err, linting.ErrDuplicateRuleCode)) {
-				continue
-			}
+		rules = append(rules, rule)
+		modules[rule.Module] = struct{}{}
+	}
 
-			return err
+	moduleSpecs := make([]lint.ModuleSpec, 0, len(modules))
+
+	for _, module := range snapshot.Modules {
+		if _, ok := modules[module.ID]; ok {
+			moduleSpecs = append(moduleSpecs, module)
 		}
 	}
 
-	return nil
-}
-
-func equalRuleSpec(left lint.RuleSpec, right lint.RuleSpec) bool {
-	if strings.TrimSpace(left.ID) != strings.TrimSpace(right.ID) {
-		return false
+	return lint.RegistrySnapshot{
+		Modules: moduleSpecs,
+		Rules:   rules,
 	}
-
-	if strings.TrimSpace(left.Module) != strings.TrimSpace(right.Module) {
-		return false
-	}
-
-	if strings.TrimSpace(left.Scope) != strings.TrimSpace(right.Scope) {
-		return false
-	}
-
-	if strings.TrimSpace(left.ScopeDescription) != strings.TrimSpace(right.ScopeDescription) {
-		return false
-	}
-
-	if strings.TrimSpace(left.Code) != strings.TrimSpace(right.Code) {
-		return false
-	}
-
-	if strings.TrimSpace(left.Description) != strings.TrimSpace(right.Description) {
-		return false
-	}
-
-	if strings.TrimSpace(left.Message) != strings.TrimSpace(right.Message) {
-		return false
-	}
-
-	if left.DefaultSeverity != right.DefaultSeverity {
-		return false
-	}
-
-	if !equalBoolPtr(left.DefaultEnabled, right.DefaultEnabled) {
-		return false
-	}
-
-	if !reflect.DeepEqual(left.DefaultOptions, right.DefaultOptions) {
-		return false
-	}
-
-	if len(left.FileKinds) != len(right.FileKinds) {
-		return false
-	}
-
-	if left.Deprecated != right.Deprecated {
-		return false
-	}
-
-	for index := range left.FileKinds {
-		if left.FileKinds[index] != right.FileKinds[index] {
-			return false
-		}
-	}
-
-	return true
-}
-
-func equalBoolPtr(left *bool, right *bool) bool {
-	if left == nil || right == nil {
-		return left == nil && right == nil
-	}
-
-	return *left == *right
 }

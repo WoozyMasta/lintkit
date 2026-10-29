@@ -9,16 +9,16 @@ import "strings"
 // NewCodeSpec builds normalized lint code metadata row.
 func NewCodeSpec(spec CodeSpec) CodeSpec {
 	out := spec
-	out.Stage = Stage(strings.TrimSpace(string(out.Stage)))
+	out.Scope = strings.TrimSpace(out.Scope)
+	out.ScopeDescription = strings.TrimSpace(out.ScopeDescription)
+	out.Name = strings.TrimSpace(out.Name)
+	out.ID = strings.TrimSpace(out.ID)
 	out.Message = strings.TrimSpace(out.Message)
+	out.Description = strings.TrimSpace(out.Description)
+	out.PublicCode = strings.TrimSpace(out.PublicCode)
 
 	if out.Severity == "" {
 		out.Severity = SeverityWarning
-	}
-
-	if out.Rule != nil {
-		copyRule := *out.Rule
-		out.Rule = &copyRule
 	}
 
 	return out
@@ -27,12 +27,14 @@ func NewCodeSpec(spec CodeSpec) CodeSpec {
 // ErrorCodeSpec builds code metadata with default error severity.
 func ErrorCodeSpec(
 	code Code,
-	stage Stage,
+	scope string,
+	name string,
 	message string,
 ) CodeSpec {
 	return NewCodeSpec(CodeSpec{
 		Code:     code,
-		Stage:    stage,
+		Scope:    strings.TrimSpace(scope),
+		Name:     name,
 		Severity: SeverityError,
 		Message:  message,
 	})
@@ -41,12 +43,14 @@ func ErrorCodeSpec(
 // WarningCodeSpec builds code metadata with default warning severity.
 func WarningCodeSpec(
 	code Code,
-	stage Stage,
+	scope string,
+	name string,
 	message string,
 ) CodeSpec {
 	return NewCodeSpec(CodeSpec{
 		Code:     code,
-		Stage:    stage,
+		Scope:    strings.TrimSpace(scope),
+		Name:     name,
 		Severity: SeverityWarning,
 		Message:  message,
 	})
@@ -55,12 +59,14 @@ func WarningCodeSpec(
 // InfoCodeSpec builds code metadata with default info severity.
 func InfoCodeSpec(
 	code Code,
-	stage Stage,
+	scope string,
+	name string,
 	message string,
 ) CodeSpec {
 	return NewCodeSpec(CodeSpec{
 		Code:     code,
-		Stage:    stage,
+		Scope:    strings.TrimSpace(scope),
+		Name:     name,
 		Severity: SeverityInfo,
 		Message:  message,
 	})
@@ -69,12 +75,14 @@ func InfoCodeSpec(
 // NoticeCodeSpec builds code metadata with default notice severity.
 func NoticeCodeSpec(
 	code Code,
-	stage Stage,
+	scope string,
+	name string,
 	message string,
 ) CodeSpec {
 	return NewCodeSpec(CodeSpec{
 		Code:     code,
-		Stage:    stage,
+		Scope:    strings.TrimSpace(scope),
+		Name:     name,
 		Severity: SeverityNotice,
 		Message:  message,
 	})
@@ -83,18 +91,6 @@ func NoticeCodeSpec(
 // WithCodeEnabled returns spec copy with default enabled state override.
 func WithCodeEnabled(spec CodeSpec, enabled bool) CodeSpec {
 	spec.Enabled = boolPtr(enabled)
-	return spec
-}
-
-// WithCodeRule returns spec copy with explicit rule metadata override payload.
-func WithCodeRule(spec CodeSpec, rule CodeRuleOverride) CodeSpec {
-	if spec.Rule == nil {
-		copyRule := rule
-		spec.Rule = &copyRule
-		return spec
-	}
-
-	spec.Rule = mergeCodeRuleFieldOverride(spec.Rule, &rule)
 	return spec
 }
 
@@ -113,51 +109,4 @@ func WithCodeSeverity(spec CodeSpec, severity Severity) CodeSpec {
 // boolPtr allocates one bool pointer value.
 func boolPtr(value bool) *bool {
 	return &value
-}
-
-// mergeCodeRuleFieldOverride merges non-zero override fields into code-rule payload.
-func mergeCodeRuleFieldOverride(
-	base *CodeRuleOverride,
-	override *CodeRuleOverride,
-) *CodeRuleOverride {
-	if base == nil && override == nil {
-		return nil
-	}
-
-	if base == nil {
-		copyOverride := *override
-		return &copyOverride
-	}
-
-	if override == nil {
-		copyBase := *base
-		return &copyBase
-	}
-
-	out := *base
-	if strings.TrimSpace(override.ID) != "" {
-		out.ID = strings.TrimSpace(override.ID)
-	}
-
-	if strings.TrimSpace(override.Scope) != "" {
-		out.Scope = strings.TrimSpace(override.Scope)
-	}
-
-	if strings.TrimSpace(override.ScopeDescription) != "" {
-		out.ScopeDescription = strings.TrimSpace(override.ScopeDescription)
-	}
-
-	if strings.TrimSpace(override.Code) != "" {
-		out.Code = strings.TrimSpace(override.Code)
-	}
-
-	if len(override.FileKinds) > 0 {
-		out.FileKinds = NormalizeFileKinds(override.FileKinds)
-	}
-
-	if override.Deprecated {
-		out.Deprecated = true
-	}
-
-	return &out
 }

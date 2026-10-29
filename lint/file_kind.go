@@ -9,14 +9,6 @@ import (
 	"strings"
 )
 
-const (
-	// FileKindAny marks wildcard rule support for any target kind.
-	FileKindAny FileKind = "*"
-)
-
-// FileKind defines normalized lint target/rule kind token.
-type FileKind string
-
 // NormalizeFileKind returns normalized file kind token.
 func NormalizeFileKind(kind FileKind) FileKind {
 	return FileKind(strings.ToLower(strings.TrimSpace(string(kind))))

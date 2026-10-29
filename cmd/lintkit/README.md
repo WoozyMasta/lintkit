@@ -58,17 +58,22 @@ Render policy schema:
 
 ### Snapshot
 
-Use explicit provider modules instead of dependency discovery:
+Use explicit provider package paths instead of dependency discovery.
+Relative paths resolve from `--workdir`
+and may use the current module's package path directly:
 
 ```bash
 ./lintkit snapshot \
-  --module github.com/your/moda \
-  --module github.com/your/modb \
+  --module ./lint \
+  --module ./internal/lint \
   docs/lint-rules.snapshot.yaml
 ```
 
-Snapshot excludes built-in `lintkit` rules by default.
-Use `--include-lintkit-rules` when you want to include them.
+Import paths such as `github.com/your/module/lint` remain supported.
+
+Snapshot excludes built-in `lintkit` service diagnostics by default.
+Use `--include-lintkit-rules` to append their registry metadata
+after provider collection; this flag does not alter provider discovery.
 
 Filter collected rules by scope:
 
@@ -79,25 +84,9 @@ Filter collected rules by scope:
   docs/lint-rules.snapshot.yaml
 ```
 
-Filter collected rules by stage:
-
-```bash
-./lintkit snapshot \
-  --stage parse \
-  docs/lint-rules.snapshot.yaml
-```
-
-Do not combine `--scope` and `--stage` in one run.
-
-Provider conflicts are strict by default.
-Unknown duplicate rule IDs/codes from multiple providers fail snapshot build.
-Use `--soft-providers` to keep first registered rule and continue:
-
-```bash
-./lintkit snapshot \
-  --soft-providers \
-  docs/lint-rules.snapshot.yaml
-```
+Provider conflicts are errors.
+Resolve duplicate rule IDs, public codes, or incompatible module metadata
+in the provider packages before collecting a snapshot.
 
 Keep generated collector source for debugging:
 

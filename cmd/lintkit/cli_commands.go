@@ -34,39 +34,39 @@ type checkFlags struct {
 
 // docFlags groups markdown doc render options.
 type docFlags struct {
-	Markdown markdownRenderFlags `group:"Markdown Render"`
-	Check    checkFlags          `group:"Output Check"`
+	Markdown markdownRenderFlags `group:"Markdown Render"` // Controls markdown rendering.
+	Check    checkFlags          `group:"Output Check"`    // Controls output comparison.
 }
 
 // snapshotFlags groups registry snapshot render and provider collect options.
 type snapshotFlags struct {
-	Format              string     `long:"format"                description:"Snapshot output format (inferred from snapshot extension when omitted)"         short:"f" choices:"json;yaml"`
-	WorkDir             string     `long:"workdir"               description:"Working directory for provider collection commands"                             short:"r" default:"."`
-	CollectorTempDir    string     `long:"temp-dir"              description:"Directory for generated collector source (default: system temp)"                short:"t"`
-	Modules             []string   `long:"module"                description:"Go package import path with LintRulesProvider (repeatable)"                     short:"m"`
-	Scopes              []string   `long:"scope"                 description:"Filter providers by rule scope tokens (repeatable)"                             short:"p"`
-	Stages              []string   `long:"stage"                 description:"Filter providers by stage tokens (repeatable); cannot be combined with --scope" short:"g"`
-	IncludeLintkitRules bool       `long:"include-lintkit-rules" description:"Include built-in lintkit rules in auto-discovery and snapshot output"           short:"i"`
-	KeepCollector       bool       `long:"keep-collector"        description:"Keep generated collector source file for diagnostics"`
-	SoftProviders       bool       `long:"soft-providers"        description:"Allow duplicate provider rule conflicts and keep first registered rule"         short:"s"`
-	Check               checkFlags `group:"Output Check"`
+	Format              string   `short:"f" long:"format"                description:"Infer from extension" choices:"json;yaml"`
+	WorkDir             string   `short:"r" long:"workdir"               description:"Provider collection working directory" default:"."`
+	CollectorTempDir    string   `short:"t" long:"temp-dir"              description:"Generated collector directory (default: system temp)"`
+	Modules             []string `short:"m" long:"module"                description:"Provider import path or workdir-relative package path"`
+	Scopes              []string `short:"p" long:"scope"                 description:"Filter providers by scope"`
+	IncludeLintkitRules bool     `short:"i" long:"include-lintkit-rules" description:"Include built-in service diagnostics in the snapshot"`
+	KeepCollector       bool     `short:"k" long:"keep-collector"        description:"Keep generated collector source file for diagnostics"`
+
+	Check checkFlags `group:"Output Check"` // Controls snapshot output comparison.
 }
 
 // schemaFlags groups policy schema rendering options.
 type schemaFlags struct {
-	Format   string     `short:"f" long:"format"   choices:"json;yaml"               description:"Schema output format (inferred from output extension when omitted)"`
-	Selector []string   `short:"s" long:"selector" choices:"all;none;module;id;code" description:"Selector enum kinds (repeatable)"`
-	Check    checkFlags `group:"Output Check"`
+	Format   string   `short:"f" long:"format"   choices:"json;yaml"               description:"Infer schema format from extension"`
+	Selector []string `short:"s" long:"selector" choices:"all;none;module;id;code" description:"Selector kinds"`
+
+	Check checkFlags `group:"Output Check"` // Controls schema output comparison.
 }
 
 // snapshotCommand collects providers and renders registry snapshot.
 type snapshotCommand struct {
-	runner *cliRunner
+	runner *cliRunner // Executes the command with configured IO and dependencies.
 
 	Args struct {
 		Output string `positional-arg-name:"output" description:"Output snapshot path (optional; stdout when omitted)"`
 	} `positional-args:"yes"`
-	SnapshotFlags snapshotFlags `group:"Snapshot"`
+	SnapshotFlags snapshotFlags `group:"Snapshot"` // Holds snapshot and collection flags.
 }
 
 // Execute runs snapshot subcommand.
@@ -76,14 +76,11 @@ func (command *snapshotCommand) Execute(_ []string) error {
 	return command.runner.app.RunSnapshot(
 		command.Args.Output,
 		app.ProviderCollectOptions{
-			WorkDir:             command.SnapshotFlags.WorkDir,
-			CollectorTempDir:    command.SnapshotFlags.CollectorTempDir,
-			IncludeLintkitRules: command.SnapshotFlags.IncludeLintkitRules,
-			KeepCollector:       command.SnapshotFlags.KeepCollector,
-			Modules:             command.SnapshotFlags.Modules,
-			Scopes:              command.SnapshotFlags.Scopes,
-			Stages:              command.SnapshotFlags.Stages,
-			SoftProviders:       command.SnapshotFlags.SoftProviders,
+			WorkDir:          command.SnapshotFlags.WorkDir,
+			CollectorTempDir: command.SnapshotFlags.CollectorTempDir,
+			KeepCollector:    command.SnapshotFlags.KeepCollector,
+			Modules:          command.SnapshotFlags.Modules,
+			Scopes:           command.SnapshotFlags.Scopes,
 		},
 		app.SnapshotCommandOptions{
 			EnableServiceDiagnostics: &includeLintkitRules,
@@ -95,14 +92,14 @@ func (command *snapshotCommand) Execute(_ []string) error {
 
 // docCommand renders documentation from snapshot input.
 type docCommand struct {
-	runner *cliRunner
+	runner *cliRunner // Executes the command with configured IO and dependencies.
 
 	Args struct {
-		Input  string `positional-arg-name:"input" description:"Input registry snapshot path (optional; stdin when omitted)"`
+		Input  string `positional-arg-name:"input"  description:"Input registry snapshot path (optional; stdin when omitted)"`
 		Output string `positional-arg-name:"output" description:"Output documentation path (optional; stdout when omitted)"`
 	} `positional-args:"yes"`
 
-	DocFlags docFlags `group:"Doc Render"`
+	DocFlags docFlags `group:"Doc Render"` // Holds documentation rendering flags.
 }
 
 // Execute runs doc subcommand.
@@ -119,10 +116,6 @@ func (command *docCommand) Execute(_ []string) error {
 				ExampleFormat:       command.DocFlags.Markdown.ExampleFormat,
 				TOCMode:             command.DocFlags.Markdown.TOCMode,
 				WrapWidth:           command.DocFlags.Markdown.WrapWidth,
-				FooterToolName:      "lintkit",
-				FooterToolURL:       URL,
-				FooterVersion:       Version,
-				FooterCommit:        Commit,
 			},
 			Check: command.DocFlags.Check.Check,
 		},
@@ -131,14 +124,14 @@ func (command *docCommand) Execute(_ []string) error {
 
 // schemaCommand renders policy JSON Schema from snapshot input.
 type schemaCommand struct {
-	runner *cliRunner
+	runner *cliRunner // Executes the command with configured IO and dependencies.
 
 	Args struct {
 		Input  string `positional-arg-name:"input"  description:"Input registry snapshot path (optional; stdin when omitted)"`
 		Output string `positional-arg-name:"output" description:"Output schema path (optional; stdout when omitted)"`
 	} `positional-args:"yes"`
 
-	SchemaFlags schemaFlags `group:"Schema Render"`
+	SchemaFlags schemaFlags `group:"Schema Render"` // Holds schema rendering flags.
 }
 
 // Execute runs schema subcommand.
@@ -156,7 +149,7 @@ func (command *schemaCommand) Execute(_ []string) error {
 
 // templateCommand writes selected built-in documentation template.
 type templateCommand struct {
-	runner *cliRunner
+	runner *cliRunner // Executes the command with configured IO and dependencies.
 
 	Args struct {
 		Output string `description:"Output template file path (optional; stdout when omitted)" positional-arg-name:"output"`

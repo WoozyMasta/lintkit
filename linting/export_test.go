@@ -6,8 +6,9 @@ package linting
 
 import (
 	"encoding/json"
-	"github.com/woozymasta/lintkit/lint"
 	"testing"
+
+	"github.com/woozymasta/lintkit/lint"
 )
 
 func TestRegistryExportJSON(t *testing.T) {

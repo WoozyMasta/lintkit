@@ -2,7 +2,6 @@
 // Copyright (c) 2026 WoozyMasta
 // Source: github.com/woozymasta/lintkit
 
-// Package render renders lint registry documentation outputs.
 package render
 
 import (
@@ -41,15 +40,15 @@ func renderPolicyExampleContent(
 		if err != nil {
 			return "", err
 		}
-
 		return strings.TrimSpace(content), nil
+
 	case "yaml":
 		content, err := renderPolicyExampleYAML(snapshot)
 		if err != nil {
 			return "", err
 		}
-
 		return strings.TrimSpace(content), nil
+
 	default:
 		return "", fmt.Errorf("unsupported example format %q", format)
 	}
@@ -84,6 +83,7 @@ func sampleRunPolicyConfig(snapshot lint.RegistrySnapshot) linting.RunPolicyConf
 		return linting.RunPolicyConfig{}
 	}
 
+	// Keep one rule entry per example so each override remains easy to compare.
 	rules := make([]linting.RunPolicyRuleConfig, 0, 5)
 	rules = append(rules, linting.RunPolicyRuleConfig{
 		Rule:     "*",
@@ -105,10 +105,10 @@ func sampleRunPolicyConfig(snapshot lint.RegistrySnapshot) linting.RunPolicyConf
 	}
 
 	if selectors.Code != "" {
-		overlay := linting.BuildPolicyOverlay(linting.OverlayInput{
-			DisableRules: []string{selectors.Code},
+		rules = append(rules, linting.RunPolicyRuleConfig{
+			Rule:    selectors.Code,
+			Enabled: linting.BoolPtr(false),
 		})
-		rules = append(rules, overlay.Rules...)
 	}
 
 	if selectors.RuleID != "" {
@@ -139,11 +139,18 @@ func sampleRunPolicyConfig(snapshot lint.RegistrySnapshot) linting.RunPolicyConf
 func sampleRuleSelectors(snapshot lint.RegistrySnapshot) sampleSelectors {
 	specs := make([]lint.RuleSpec, len(snapshot.Rules))
 	copy(specs, snapshot.Rules)
+	// Sorting before selection keeps examples stable when input order changes.
 	sortRuleSpecs(specs)
 
 	out := sampleSelectors{}
 
 	for index := range specs {
+		serviceModuleID := linting.ServiceModuleSpec().ID
+		if specs[index].Module == serviceModuleID ||
+			strings.HasPrefix(specs[index].ID, serviceModuleID+".") {
+			continue
+		}
+
 		if out.RuleID == "" {
 			ruleID := strings.TrimSpace(specs[index].ID)
 			if ruleID != "" {

@@ -13,10 +13,10 @@ const (
 	minRuleIDDescriptionTokenLength = 3
 )
 
-// BuildRuleID builds human-readable rule id from module, stage, and description.
+// BuildRuleID builds a stable rule ID from module, scope, and description.
 func BuildRuleID(
 	module string,
-	stage Stage,
+	scope string,
 	description string,
 	fallback Code,
 ) string {
@@ -25,7 +25,7 @@ func BuildRuleID(
 		moduleToken = "module"
 	}
 
-	stageToken := ruleIDToken(string(stage))
+	scopeToken := ruleIDToken(scope)
 	descriptionToken := ruleIDToken(description)
 	if len(descriptionToken) < minRuleIDDescriptionTokenLength {
 		descriptionToken = ""
@@ -38,11 +38,11 @@ func BuildRuleID(
 		descriptionToken = "rule"
 	}
 
-	if stageToken == "" {
+	if scopeToken == "" {
 		return moduleToken + "." + descriptionToken
 	}
 
-	return moduleToken + "." + stageToken + "." + descriptionToken
+	return moduleToken + "." + scopeToken + "." + descriptionToken
 }
 
 // ruleIDToken normalizes one rule id segment to stable lower-kebab form.

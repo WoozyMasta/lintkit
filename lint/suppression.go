@@ -33,6 +33,7 @@ type SuppressionDecision struct {
 
 	// ExpiresAt stores optional suppression expiration timestamp (RFC3339).
 	ExpiresAt string `json:"expires_at,omitempty" yaml:"expires_at,omitempty" jsonschema:"format=date-time,example=2026-12-31T23:59:59Z"`
+
 	// Suppressed reports whether diagnostic should be filtered out.
 	Suppressed bool `json:"suppressed" yaml:"suppressed" jsonschema:"required,default=false"`
 }
@@ -139,10 +140,13 @@ func NormalizeSuppressionScope(scope SuppressionScope) SuppressionScope {
 	switch SuppressionScope(normalized) {
 	case SuppressionScopeLine:
 		return SuppressionScopeLine
+
 	case SuppressionScopeBlock:
 		return SuppressionScopeBlock
+
 	case SuppressionScopeFile:
 		return SuppressionScopeFile
+
 	default:
 		return SuppressionScopeLine
 	}

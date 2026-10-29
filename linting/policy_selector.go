@@ -68,11 +68,10 @@ func parseRuleSelector(selector string) (parsedRuleSelector, error) {
 
 	if module, ok := strings.CutSuffix(normalized, ".*"); ok {
 		if strings.Count(module, ".") == 0 {
-			if !isValidModule(module) {
+			if !isCanonicalModuleToken(module) {
 				return parsedRuleSelector{}, fmt.Errorf(
 					"%w: invalid selector %q",
-					ErrInvalidRunPolicy,
-					normalized,
+					ErrInvalidRunPolicy, normalized,
 				)
 			}
 
@@ -85,11 +84,10 @@ func parseRuleSelector(selector string) (parsedRuleSelector, error) {
 
 		moduleToken, scopeToken, ok := strings.Cut(module, ".")
 		if !ok || strings.Contains(scopeToken, ".") ||
-			!isValidModule(moduleToken) || !isValidScope(scopeToken) {
+			!isCanonicalModuleToken(moduleToken) || !isCanonicalScopeToken(scopeToken) {
 			return parsedRuleSelector{}, fmt.Errorf(
 				"%w: invalid selector %q",
-				ErrInvalidRunPolicy,
-				normalized,
+				ErrInvalidRunPolicy, normalized,
 			)
 		}
 
@@ -102,7 +100,7 @@ func parseRuleSelector(selector string) (parsedRuleSelector, error) {
 	}
 
 	parsedCode, ok := lint.ParsePublicCode(normalized)
-	if ok && parsedCode != 0 && isCodeSelectorToken(normalized) {
+	if ok && parsedCode != 0 {
 		return parsedRuleSelector{
 			kind: selectorKindCode,
 			code: parsedCode,
@@ -132,18 +130,12 @@ func parseRuleSelector(selector string) (parsedRuleSelector, error) {
 	}, nil
 }
 
-// isCodeSelectorToken reports whether value is public code with non-empty prefix.
-func isCodeSelectorToken(value string) bool {
-	normalized := strings.TrimSpace(value)
-	if normalized == "" {
-		return false
-	}
+// isCanonicalModuleToken validates a selector token without trimming it.
+func isCanonicalModuleToken(value string) bool {
+	return value == strings.TrimSpace(value) && isValidModule(value)
+}
 
-	for _, item := range normalized {
-		if (item >= 'a' && item <= 'z') || (item >= 'A' && item <= 'Z') {
-			return true
-		}
-	}
-
-	return false
+// isCanonicalScopeToken validates a selector token without trimming it.
+func isCanonicalScopeToken(value string) bool {
+	return value == strings.TrimSpace(value) && isValidScope(value)
 }

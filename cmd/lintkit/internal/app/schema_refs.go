@@ -5,6 +5,7 @@
 package app
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 )
@@ -22,6 +23,7 @@ func setSchemaSelectorEnum(root map[string]any, selectorEnum []string) error {
 	}
 
 	ruleNode["enum"] = enum
+
 	return nil
 }
 
@@ -33,6 +35,7 @@ func clearSchemaSelectorEnum(root map[string]any) error {
 	}
 
 	delete(ruleNode, "enum")
+
 	return nil
 }
 
@@ -50,7 +53,7 @@ func resolveRuleSchemaNode(root map[string]any) (map[string]any, error) {
 
 	itemsNode, ok := rulesNode["items"].(map[string]any)
 	if !ok {
-		return nil, ErrInvalidPolicySchemaRulesItems
+		return nil, errors.New("invalid policy schema: rules.items is not an object")
 	}
 
 	ruleNode, err := resolveSchemaNodeRef(root, itemsNode)
@@ -58,6 +61,7 @@ func resolveRuleSchemaNode(root map[string]any) (map[string]any, error) {
 		return nil, err
 	}
 
+	// Resolve the array item first because its ref may wrap the rule property.
 	ruleNode, err = resolveObjectProperty(ruleNode, "rule")
 	if err != nil {
 		return nil, err
@@ -66,22 +70,22 @@ func resolveRuleSchemaNode(root map[string]any) (map[string]any, error) {
 	return ruleNode, nil
 }
 
-// resolveObjectProperty resolves one property schema object from object node.
+// resolveObjectProperty returns a mutable property schema object.
 func resolveObjectProperty(node map[string]any, name string) (map[string]any, error) {
 	propertiesNode, ok := node["properties"].(map[string]any)
 	if !ok {
-		return nil, ErrInvalidPolicySchemaProperties
+		return nil, errors.New("invalid policy schema: missing object properties")
 	}
 
 	propertyNode, ok := propertiesNode[name].(map[string]any)
 	if !ok {
-		return nil, fmt.Errorf("%w: %s", ErrInvalidPolicySchemaProperty, name)
+		return nil, fmt.Errorf("invalid policy schema: missing object property: %s", name)
 	}
 
 	return propertyNode, nil
 }
 
-// resolveSchemaNodeRef resolves optional local $ref and returns object node.
+// resolveSchemaNodeRef resolves an optional local $ref to an object node.
 func resolveSchemaNodeRef(
 	root map[string]any,
 	node map[string]any,
@@ -99,26 +103,27 @@ func resolveSchemaNodeRef(
 	return resolved, nil
 }
 
-// resolveSchemaRef resolves local JSON pointer ref ("#/<path>").
+// resolveSchemaRef resolves a local JSON pointer to an object node.
 func resolveSchemaRef(root map[string]any, ref string) (map[string]any, error) {
 	if !strings.HasPrefix(ref, "#/") {
-		return nil, fmt.Errorf("%w: %s", ErrUnsupportedSchemaRef, ref)
+		return nil, fmt.Errorf("unsupported schema ref: %s", ref)
 	}
 
 	current := any(root)
 	segments := strings.Split(strings.TrimPrefix(ref, "#/"), "/")
 	for index := range segments {
+		// Decode slash escapes before tilde escapes so `~01` remains `~1`.
 		segment := strings.ReplaceAll(segments[index], "~1", "/")
 		segment = strings.ReplaceAll(segment, "~0", "~")
 
 		nodeMap, ok := current.(map[string]any)
 		if !ok {
-			return nil, fmt.Errorf("%w: %s", ErrInvalidSchemaRefPath, ref)
+			return nil, fmt.Errorf("%w: %s", errInvalidSchemaRefPath, ref)
 		}
 
 		next, ok := nodeMap[segment]
 		if !ok {
-			return nil, fmt.Errorf("%w: %s", ErrInvalidSchemaRefPath, ref)
+			return nil, fmt.Errorf("%w: %s", errInvalidSchemaRefPath, ref)
 		}
 
 		current = next
@@ -126,7 +131,7 @@ func resolveSchemaRef(root map[string]any, ref string) (map[string]any, error) {
 
 	resolved, ok := current.(map[string]any)
 	if !ok {
-		return nil, fmt.Errorf("%w: %s", ErrInvalidSchemaRefPath, ref)
+		return nil, fmt.Errorf("%w: %s", errInvalidSchemaRefPath, ref)
 	}
 
 	return resolved, nil

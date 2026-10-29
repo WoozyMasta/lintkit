@@ -6,8 +6,9 @@ package linting
 
 import (
 	"errors"
-	"github.com/woozymasta/lintkit/lint"
 	"testing"
+
+	"github.com/woozymasta/lintkit/lint"
 )
 
 func TestRunResultSummary(t *testing.T) {

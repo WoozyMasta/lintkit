@@ -34,7 +34,7 @@ func TestMergeRunPolicyConfig(t *testing.T) {
 				Severity: lint.SeverityError,
 			},
 		},
-		SoftUnknownSelectors: true,
+		SoftUnknownSelectors: BoolPtr(true),
 	}
 
 	merged, err := MergeRunPolicyConfig(base, overlay)
@@ -48,7 +48,7 @@ func TestMergeRunPolicyConfig(t *testing.T) {
 		t.Fatalf("merged.Exclude=%v, want [vendor/** generated/**]", merged.Exclude)
 	}
 
-	if !merged.SoftUnknownSelectors {
+	if merged.SoftUnknownSelectors == nil || !*merged.SoftUnknownSelectors {
 		t.Fatal("merged.SoftUnknownSelectors=false, want true")
 	}
 

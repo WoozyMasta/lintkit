@@ -22,3 +22,9 @@ check: true
 mod2schema:
   package: github.com/woozymasta/lintkit/linting
   type: RunPolicyConfig
+schema2doc:
+  title: linting config reference
+  template: table
+  mode: all
+  format: yaml
+  output: CONFIG.md

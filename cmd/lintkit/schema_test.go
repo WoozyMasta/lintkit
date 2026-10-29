@@ -7,8 +7,13 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/woozymasta/lintkit/lint"
+	"github.com/woozymasta/lintkit/linting"
 )
 
 // TestRunSchemaDefaultSelectorAll verifies default selector enum injection.
@@ -94,6 +99,139 @@ func TestRunSchemaSelectorExplicitAllEquivalence(t *testing.T) {
 	assertContains(t, enum, "module_beta.validate.rule")
 	assertContains(t, enum, "RVCFG2020")
 	assertContains(t, enum, "RVMAT1001")
+}
+
+// TestRunSchemaOmitsServiceAndEmptyModuleSelectors checks selectable metadata.
+func TestRunSchemaOmitsServiceAndEmptyModuleSelectors(t *testing.T) {
+	t.Parallel()
+
+	serviceModule := linting.ServiceModuleSpec()
+	snapshot := lint.RegistrySnapshot{
+		Modules: []lint.ModuleSpec{
+			{ID: "module_alpha"},
+			{ID: "empty_module"},
+			serviceModule,
+		},
+		Rules: append([]lint.RuleSpec{
+			{
+				ID:      "module_alpha.parse.rule",
+				Module:  "module_alpha",
+				Scope:   "parse",
+				Code:    "ALPHA1001",
+				Message: "Rule.",
+			},
+			{
+				ID:      "module_alpha.numeric-rule",
+				Module:  "module_alpha",
+				Code:    "0007",
+				Message: "Numeric rule.",
+			},
+		}, linting.ServiceRuleSpecs()...),
+	}
+	input, err := json.Marshal(snapshot)
+	if err != nil {
+		t.Fatalf("marshal snapshot: %v", err)
+	}
+
+	var stdout bytes.Buffer
+	if exitCode := runWithIO(
+		[]string{"schema", "-", "-"}, bytes.NewReader(input), &stdout, bytes.NewBuffer(nil),
+	); exitCode != 0 {
+		t.Fatalf("runWithIO(schema) exit=%d", exitCode)
+	}
+
+	enum := readSelectorEnumFromSchemaJSON(t, stdout.Bytes())
+	for _, selector := range []string{
+		"module_alpha.*",
+		"module_alpha.parse.*",
+		"module_alpha.parse.rule",
+		"ALPHA1001",
+		"0007",
+	} {
+		assertContains(t, enum, selector)
+	}
+
+	for _, selector := range []string{
+		"empty_module.*",
+		"lintkit.*",
+		"lintkit.policy.*",
+		"lintkit.policy.deprecated-selector",
+		"LINTKIT1001",
+		"LINTKIT1002",
+	} {
+		if slices.Contains(enum, selector) {
+			t.Errorf("schema selector enum unexpectedly contains %q: %v", selector, enum)
+		}
+	}
+
+	provider, err := lint.NewDiagnosticProvider(
+		lint.CodeCatalogConfig{Module: "module_alpha", CodePrefix: "ALPHA"},
+		[]lint.CodeSpec{
+			{
+				Code:    1001,
+				Name:    "rule",
+				Scope:   "parse",
+				Message: "Rule.",
+			},
+			{
+				Code:       2002,
+				Name:       "numeric-rule",
+				PublicCode: "0007",
+				Message:    "Numeric rule.",
+			},
+		},
+		func(int) (lint.Code, lint.Diagnostic) { return 1001, lint.Diagnostic{} },
+	)
+	if err != nil {
+		t.Fatalf("NewDiagnosticProvider() error: %v", err)
+	}
+
+	engine, err := linting.NewEngine(provider)
+	if err != nil {
+		t.Fatalf("NewEngine() error: %v", err)
+	}
+
+	entries := make([]linting.PolicyRuleEntry, 0, len(enum))
+	for _, selector := range enum {
+		entries = append(entries, linting.PolicyRuleEntry{Selector: selector})
+	}
+	if _, err := engine.Compile(linting.RunPolicy{Entries: entries}); err != nil {
+		t.Fatalf("Compile(all advertised selectors) error: %v", err)
+	}
+}
+
+// TestRunSchemaServiceOnlySnapshotAdvertisesNoServiceSelectors checks empty views.
+func TestRunSchemaServiceOnlySnapshotAdvertisesNoServiceSelectors(t *testing.T) {
+	t.Parallel()
+
+	snapshot := lint.RegistrySnapshot{
+		Modules: []lint.ModuleSpec{linting.ServiceModuleSpec()},
+		Rules:   linting.ServiceRuleSpecs(),
+	}
+	input, err := json.Marshal(snapshot)
+	if err != nil {
+		t.Fatalf("marshal snapshot: %v", err)
+	}
+
+	var stdout bytes.Buffer
+	if exitCode := runWithIO(
+		[]string{"schema", "-", "-"}, bytes.NewReader(input), &stdout, bytes.NewBuffer(nil),
+	); exitCode != 0 {
+		t.Fatalf("runWithIO(schema) exit=%d", exitCode)
+	}
+	if got := readSelectorEnumFromSchemaJSON(t, stdout.Bytes()); !reflect.DeepEqual(got, []string{"*"}) {
+		t.Fatalf("service-only selector enum=%v, want [*]", got)
+	}
+
+	engine, err := linting.NewEngine()
+	if err != nil {
+		t.Fatalf("NewEngine() error: %v", err)
+	}
+	if _, err := engine.Compile(linting.RunPolicy{
+		Entries: []linting.PolicyRuleEntry{{Selector: "*"}},
+	}); err != nil {
+		t.Fatalf("Compile(service-only advertised selector) error: %v", err)
+	}
 }
 
 // readSelectorEnumFromSchemaJSON extracts rules[].rule enum values.
@@ -201,10 +339,8 @@ func selectorSchemaNode(t *testing.T, root map[string]any) map[string]any {
 func assertContains(t *testing.T, list []string, value string) {
 	t.Helper()
 
-	for index := range list {
-		if list[index] == value {
-			return
-		}
+	if slices.Contains(list, value) {
+		return
 	}
 
 	t.Fatalf("value %q not found in %v", value, list)

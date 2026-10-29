@@ -11,37 +11,27 @@ import (
 )
 
 // BuildCollectorProgram renders helper source for provider collection.
-func BuildCollectorProgram(
-	packages []string,
-	strictProviders bool,
-	scopes []string,
-	stages []string,
-) ([]byte, error) {
+func BuildCollectorProgram(packages []string, scopes []string) ([]byte, error) {
 	imports := make([]collectorImport, 0, len(packages))
-	for index := range packages {
+	for index, packagePath := range packages {
 		imports = append(imports, collectorImport{
 			Alias: fmt.Sprintf("provider_%d", index),
-			Path:  packages[index],
+			Path:  packagePath,
 		})
 	}
 
 	data := collectorTemplateData{
-		Imports:         imports,
-		StrictProviders: strictProviders,
-		Scopes:          scopes,
-		Stages:          stages,
+		Imports: imports,
+		Scopes:  scopes,
 	}
 
 	var output bytes.Buffer
-	parsedTemplate, err := template.New("provider_collector_program").Parse(
-		collectorProgramTemplateText,
-	)
+	parsedTemplate, err := template.New("provider_collector_program").Parse(collectorProgramTemplateText)
 	if err != nil {
-		return nil, fmt.Errorf("%w: parse template: %w", ErrProviderCollection, err)
+		return nil, fmt.Errorf("%w: parse template: %w", errProviderCollection, err)
 	}
-
 	if err := parsedTemplate.Execute(&output, data); err != nil {
-		return nil, fmt.Errorf("%w: execute template: %w", ErrProviderCollection, err)
+		return nil, fmt.Errorf("%w: execute template: %w", errProviderCollection, err)
 	}
 
 	return output.Bytes(), nil

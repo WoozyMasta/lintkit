@@ -2,50 +2,48 @@
 // Copyright (c) 2026 WoozyMasta
 // Source: github.com/woozymasta/lintkit
 
-// Package collector discovers and collects lint rule providers from
-// Go packages using go toolchain.
 package collector
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
-	"slices"
 
 	"github.com/woozymasta/lintkit/lint"
 )
 
-const (
-	// lintkitProviderImportPath stores built-in lintkit provider package path.
-	lintkitProviderImportPath = "github.com/woozymasta/lintkit/linting"
-)
+// CollectSnapshot resolves providers
+// and collects their rule metadata into a registry snapshot.
+//
+// It returns a cancellation error if ctx ends during collection.
+func CollectSnapshot(ctx context.Context, options Options) (lint.RegistrySnapshot, error) {
+	if ctx == nil {
+		return lint.RegistrySnapshot{}, fmt.Errorf("%w: nil context", errProviderCollection)
+	}
+	if err := ctx.Err(); err != nil {
+		return lint.RegistrySnapshot{}, err
+	}
 
-// CollectSnapshot resolves providers and returns collected registry snapshot.
-func CollectSnapshot(options Options) (lint.RegistrySnapshot, error) {
 	resolvedOptions, err := normalizeOptions(options)
 	if err != nil {
 		return lint.RegistrySnapshot{}, err
 	}
 
-	packages, err := ResolvePackages(
-		resolvedOptions.WorkDir,
-		resolvedOptions.Modules,
-		resolvedOptions.IncludeLintkitRules,
-	)
+	packages, err := resolvePackages(ctx, resolvedOptions.WorkDir, resolvedOptions.Modules)
 	if err != nil {
-		return lint.RegistrySnapshot{}, fmt.Errorf("%w: %w", ErrProviderDiscovery, err)
+		return lint.RegistrySnapshot{}, fmt.Errorf("%w: %w", errProviderDiscovery, err)
 	}
 
 	payload, err := RunCollector(
+		ctx,
 		resolvedOptions.WorkDir,
 		resolvedOptions.CollectorTempDir,
 		resolvedOptions.KeepCollector,
 		packages,
-		resolvedOptions.StrictProviders,
 		resolvedOptions.Scopes,
-		resolvedOptions.Stages,
 	)
 	if err != nil {
-		return lint.RegistrySnapshot{}, fmt.Errorf("%w: %w", ErrProviderCollection, err)
+		return lint.RegistrySnapshot{}, fmt.Errorf("%w: %w", errProviderCollection, err)
 	}
 
 	var snapshot lint.RegistrySnapshot
@@ -55,6 +53,9 @@ func CollectSnapshot(options Options) (lint.RegistrySnapshot, error) {
 			err,
 		)
 	}
+	if err := ctx.Err(); err != nil {
+		return lint.RegistrySnapshot{}, err
+	}
 
 	return snapshot, nil
 }
@@ -63,9 +64,17 @@ func CollectSnapshot(options Options) (lint.RegistrySnapshot, error) {
 func ResolvePackages(
 	workDir string,
 	modules []string,
-	includeLintkitRules bool,
 ) ([]string, error) {
-	packages := normalizeModuleImportPaths(modules)
+	return resolvePackages(context.Background(), workDir, modules)
+}
+
+// resolvePackages resolves explicit or build-selected provider package paths.
+func resolvePackages(ctx context.Context, workDir string, modules []string) ([]string, error) {
+	packages, err := resolveExplicitPackagePaths(ctx, workDir, modules)
+	if err != nil {
+		return nil, err
+	}
+
 	if len(packages) > 0 {
 		return packages, nil
 	}
@@ -74,15 +83,12 @@ func ResolvePackages(
 		return nil, err
 	}
 
-	discovered, err := discoverImportPaths(workDir)
+	discovered, err := discoverImportPaths(ctx, workDir)
 	if err != nil {
 		return nil, err
 	}
 
-	packages = append(
-		packages,
-		filterDiscoveredProviders(discovered, includeLintkitRules)...,
-	)
+	packages = append(packages, discovered...)
 	packages = normalizeModuleImportPaths(packages)
 	if len(packages) == 0 {
 		return nil, ErrNoProviderPackages
@@ -92,33 +98,11 @@ func ResolvePackages(
 }
 
 // discoverImportPaths resolves provider packages from dependency graph.
-func discoverImportPaths(workDir string) ([]string, error) {
-	dependencyPackages, err := listDependencyPackages(workDir)
+func discoverImportPaths(ctx context.Context, workDir string) ([]string, error) {
+	dependencyPackages, err := listDependencyPackages(ctx, workDir)
 	if err != nil {
 		return nil, err
 	}
 
-	return detectProviderImportPaths(dependencyPackages), nil
-}
-
-// filterDiscoveredProviders applies discovery-time provider exclusions.
-func filterDiscoveredProviders(
-	packages []string,
-	includeLintkitRules bool,
-) []string {
-	if includeLintkitRules || len(packages) == 0 {
-		return packages
-	}
-
-	filtered := make([]string, 0, len(packages))
-	for index := range packages {
-		if packages[index] == lintkitProviderImportPath {
-			continue
-		}
-
-		filtered = append(filtered, packages[index])
-	}
-
-	slices.Sort(filtered)
-	return filtered
+	return detectProviderImportPaths(ctx, dependencyPackages)
 }

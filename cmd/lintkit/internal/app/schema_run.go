@@ -32,7 +32,7 @@ func (runner *Runner) RunSchema(
 	snapshot, err := registryio.ReadSnapshot(
 		inputPath,
 		runner.Stdin,
-		ErrEmptyStdinSnapshot,
+		errEmptyStdinSnapshot,
 	)
 	if err != nil {
 		return fmt.Errorf("read snapshot: %w", err)
@@ -50,7 +50,7 @@ func (runner *Runner) RunSchema(
 	outputPath = strings.TrimSpace(outputPath)
 	if flags.Check {
 		if outputPath == "" || outputPath == "-" {
-			return ErrCheckRequiresOutputPath
+			return errCheckRequiresOutputPath
 		}
 
 		return checkOutput(rendered, outputPath)
@@ -69,6 +69,7 @@ func (runner *Runner) RunSchema(
 	}
 
 	_, _ = fmt.Fprintf(runner.Stderr, "written %s (%d bytes)\n", outputPath, len(rendered))
+
 	return nil
 }
 
@@ -86,6 +87,7 @@ func renderPolicySchema(
 	switch format {
 	case "json":
 		return json.MarshalIndent(root, "", "  ")
+
 	case "yaml":
 		data, err := yamlutil.Marshal(root)
 		if err != nil {
@@ -93,6 +95,7 @@ func renderPolicySchema(
 		}
 
 		return data, nil
+
 	default:
 		return nil, fmt.Errorf("unsupported schema format %q", format)
 	}
@@ -111,6 +114,7 @@ func buildPolicySchemaRoot(
 
 	selectorEnum, enabled := buildSelectorEnum(snapshot, selectors)
 	if !enabled {
+		// Remove the embedded enum when callers disable selector completion.
 		if err := clearSchemaSelectorEnum(root); err != nil {
 			return nil, err
 		}

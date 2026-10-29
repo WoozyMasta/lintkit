@@ -14,6 +14,51 @@ and this project adheres to [Semantic Versioning][].
 ### Removed
 -->
 
+## Unreleased
+
+### Added
+
+* Generic diagnostic providers and direct processing
+  of native analyzer findings alongside executable rules.
+* Immutable policy profiles and single-use prepared runs
+  with pre-analysis rule decisions,
+  explicit rule selection and cancellation support.
+* Ordered rule references, module documentation URLs,
+  related diagnostic locations and diagnostic tags.
+
+### Changed
+
+* **Breaking:** engine construction now accepts providers;
+  registration, catalog declarations
+  and runner contexts use the new provider contracts.
+  Runtime policy uses ordered selector entries and compiled profiles.
+* Stable rule names or explicit IDs replace implicit message-derived IDs.
+  Scoped rules no longer require a scope description.
+* Severity overrides take precedence over native diagnostic severity;
+  suppression and diagnostic validation are applied centrally.
+* Configuration diagnostics are reported
+  by the compiled profile separately from per-target results.
+  Explicit empty rule selection selects no rules.
+* Snapshot collection uses `NewLintProvider()` factories,
+  rejects conflicting identities and reports discovery errors
+  with package context.
+* Documentation exports include module URLs and rule references.
+  Updated CLI help, API examples, regression tests and performance benchmarks.
+* Reduced allocations for native diagnostic processing.
+  Updated YAML dependency.
+
+### Fixed
+
+* Rule identity validation, metadata ownership, option validation, cancellation,
+  source range normalization and selection consistency.
+
+### Removed
+
+* Legacy catalog handles, bindings, catalog-backed runner adapters,
+  mutable engine registration and map-based runtime policy.
+* Stage-based registration and the `--stage` and `--soft-providers` flags.
+* Rule-level documentation URL fields, superseded by references.
+
 ## [0.2.4][] - 2026-10-20
 
 ### Changed
