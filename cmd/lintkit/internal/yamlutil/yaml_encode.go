@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 WoozyMasta
-// Source: github.com/woozymasta/lintkit
+// SPDX-FileCopyrightText: 2026 WoozyMasta
+// Source: https://github.com/woozymasta/lintkit
 
 // Package yamlutil provides YAML encoding helpers for lintkit CLI.
 package yamlutil

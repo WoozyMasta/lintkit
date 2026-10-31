@@ -40,7 +40,6 @@ Collection constructs providers and exports registered metadata;
 it never runs rule checks or analyzer conversion.
 Providers and Go toolchain commands execute as trusted project code.
 
-
 <!-- links -->
 
 [lintkit]: https://pkg.go.dev/github.com/woozymasta/lintkit
