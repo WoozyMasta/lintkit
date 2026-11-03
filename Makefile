@@ -21,7 +21,7 @@ RELEASE_MATRIX   ?= linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/am
 NATIVE_GOOS      := $(shell GOWORK=$(GOWORK) $(GO) env GOOS)
 NATIVE_GOARCH    := $(shell GOWORK=$(GOWORK) $(GO) env GOARCH)
 NATIVE_EXTENSION := $(if $(filter $(NATIVE_GOOS),windows),.exe,)
-VERSION          := $(shell git describe --tags --abbrev=0 2>/dev/null || echo v0.0.0)
+VERSION          := $(shell git describe --tags --dirty=' (dirty)' 2>/dev/null || echo v0.0.0)
 COMMIT           := $(shell git rev-parse HEAD 2>/dev/null || echo unknown)
 DATE             := $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
 URL              ?= https://$(MODULE_PATH)
@@ -134,6 +134,7 @@ lint:
 
 lint-fix:
 	$(LINTER) run --fix --disable=goheader ./...
+	@grep -rnE --include='*.go' '^//.*(\^20\[|\^\()' .; test $$? -eq 1
 	$(LINTER) run --enable-only=goheader ./...
 
 align:
