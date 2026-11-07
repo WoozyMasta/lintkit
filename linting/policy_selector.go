@@ -118,6 +118,7 @@ func parseRuleSelector(selector string) (parsedRuleSelector, error) {
 
 	dot := strings.IndexByte(normalized, '.')
 	module := normalized
+
 	if dot > 0 {
 		module = normalized[:dot]
 	}

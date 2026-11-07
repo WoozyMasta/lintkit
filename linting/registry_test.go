@@ -54,6 +54,7 @@ func TestRegistryTrimsRuleIDOnlyAtItsOuterBoundary(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("Register() error: %v", err)
 	}
+
 	if _, ok := registry.Rule("module_alpha.legacy.deep.rule"); !ok {
 		t.Fatal("Rule() did not retain a valid multi-segment explicit ID")
 	}
@@ -175,6 +176,7 @@ func TestRegistryRegisterManyDuplicateCodeInBatch(t *testing.T) {
 			DefaultSeverity: lint.SeverityWarning,
 		},
 	)
+
 	if !errors.Is(err, ErrDuplicateRuleCode) {
 		t.Fatalf("RegisterMany(duplicate code) error=%v, want ErrDuplicateRuleCode", err)
 	}
@@ -188,6 +190,7 @@ func TestRegistryRulesDeterministicOrder(t *testing.T) {
 	t.Parallel()
 
 	registry := NewRegistry()
+
 	err := registry.RegisterMany(
 		lint.RuleSpec{
 			ID:              "module_beta.z_rule",
@@ -340,6 +343,7 @@ func TestRegistryRegisterValidation(t *testing.T) {
 
 			registry := NewRegistry()
 			err := registry.Register(test.spec)
+
 			if test.wantErr == nil {
 				if err != nil {
 					t.Fatalf("Register() error=%v, want nil", err)
@@ -357,6 +361,7 @@ func TestRegistryRegisterValidation(t *testing.T) {
 						lint.SeverityWarning,
 					)
 				}
+
 				return
 			}
 
@@ -388,6 +393,7 @@ func TestRegistryRegisterModule(t *testing.T) {
 	if module.Name != "Module Alpha" {
 		t.Fatalf("Module().Name=%q, want Module Alpha", module.Name)
 	}
+
 	if module.DocumentationURL != "https://example.com/module" {
 		t.Fatalf("Module().DocumentationURL=%q, want module URL", module.DocumentationURL)
 	}
@@ -402,6 +408,7 @@ func TestRegistryModuleDocumentationURLMergeAndConflict(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("RegisterModule(empty URL) error: %v", err)
 	}
+
 	_ = registry.Snapshot()
 
 	if err := registry.RegisterModule(lint.ModuleSpec{
@@ -424,6 +431,7 @@ func TestRegistryModuleDocumentationURLMergeAndConflict(t *testing.T) {
 	if err := registry.RegisterModule(lint.ModuleSpec{ID: "module_alpha"}); err != nil {
 		t.Fatalf("RegisterModule(omitted URL) error: %v", err)
 	}
+
 	if module, _ := registry.Module("module_alpha"); module.DocumentationURL != "https://example.com/module" {
 		t.Fatalf("omitted URL erased registered URL: %+v", module)
 	}
@@ -434,6 +442,7 @@ func TestRegistryModuleDocumentationURLMergeAndConflict(t *testing.T) {
 	}); !errors.Is(err, ErrConflictingModuleSpec) {
 		t.Fatalf("RegisterModule(conflicting URL) error=%v, want ErrConflictingModuleSpec", err)
 	}
+
 	if module, _ := registry.Module("module_alpha"); module.DocumentationURL != "https://example.com/module" {
 		t.Fatalf("conflict changed stored URL: %+v", module)
 	}
@@ -450,6 +459,7 @@ func TestRegistryModuleDocumentationURLMergesAfterImplicitModule(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("Register(rule) error: %v", err)
 	}
+
 	_ = registry.Snapshot()
 
 	if err := registry.RegisterModule(lint.ModuleSpec{
@@ -473,6 +483,7 @@ func TestRegistryRejectsModuleDocumentationURLControlCharacters(t *testing.T) {
 		ID:               "module_alpha",
 		DocumentationURL: "https://example.com/module\r\nHeader: value",
 	})
+
 	if !errors.Is(err, ErrInvalidModuleSpec) {
 		t.Fatalf("RegisterModule(control URL) error=%v, want ErrInvalidModuleSpec", err)
 	}
@@ -551,9 +562,11 @@ func TestRegistrySnapshotCacheInvalidationAndClone(t *testing.T) {
 	first.Rules[0].ID = "mutated"
 	first.Rules[0].References[0].ID = "mutated reference"
 	second := registry.Snapshot()
+
 	if second.Rules[0].ID == "mutated" {
 		t.Fatal("Snapshot() returned shared cached slice, want cloned value")
 	}
+
 	if second.Rules[0].References[0].ID != "language.basics" {
 		t.Fatalf("Snapshot() exposed cached references: %+v", second.Rules[0].References)
 	}
@@ -620,6 +633,7 @@ func TestRegistryRuleDetachedFromInputAndOutputMutations(t *testing.T) {
 	if storedOptions["mode"] != "strict" {
 		t.Fatalf("stored.DefaultOptions[mode]=%v, want strict", storedOptions["mode"])
 	}
+
 	if stored.References[0].ID != "language.basics" {
 		t.Fatalf("stored.References=%+v, want detached input", stored.References)
 	}
@@ -653,6 +667,7 @@ func TestRegistryRuleDetachedFromInputAndOutputMutations(t *testing.T) {
 	if readAgain.DefaultEnabled == nil || !*readAgain.DefaultEnabled {
 		t.Fatal("readAgain.DefaultEnabled mutated via returned pointer")
 	}
+
 	if readAgain.References[0].ID != "language.basics" {
 		t.Fatalf("readAgain.References=%+v, want detached registry metadata", readAgain.References)
 	}
@@ -678,15 +693,18 @@ func TestRegistryRulesByModuleDetachesNestedMetadata(t *testing.T) {
 	if !ok {
 		t.Fatal("Rule() returned not found")
 	}
+
 	if stored.DefaultOptions.(map[string]any)["nested"].([]any)[0] != "original" {
 		t.Fatal("RulesByModule() exposed nested mutable metadata")
 	}
+
 	if rules[0].References[0].ID != "language.basics" {
 		t.Fatalf("RulesByModule().References=%+v, want original reference", rules[0].References)
 	}
 
 	rules[0].References[0].ID = "mutated RulesByModule output"
 	stored, _ = registry.Rule("module_alpha.rule")
+
 	if stored.References[0].ID != "language.basics" {
 		t.Fatalf("RulesByModule() exposed references: %+v", stored.References)
 	}

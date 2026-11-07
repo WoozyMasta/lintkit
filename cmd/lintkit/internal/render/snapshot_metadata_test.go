@@ -47,6 +47,7 @@ func TestSnapshotRendersModuleURLAndOrderedReferences(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Snapshot() error: %v", err)
 			}
+
 			text := string(output)
 
 			if strings.Count(text, "javascript:alert") != 1 {
@@ -59,6 +60,7 @@ func TestSnapshotRendersModuleURLAndOrderedReferences(t *testing.T) {
 			first := strings.Index(text, "language.basics")
 			second := strings.Index(text, "https://example.test/reference")
 			third := strings.Index(text, "security")
+
 			if first < 0 || second <= first || third <= second {
 				t.Fatalf("references missing or out of order: %d, %d, %d\n%s", first, second, third, text)
 			}
@@ -69,6 +71,7 @@ func TestSnapshotRendersModuleURLAndOrderedReferences(t *testing.T) {
 			if style != "html" && !strings.Contains(text, groupedReference) {
 				t.Fatalf("Markdown fields were not grouped by reference:\n%s", text)
 			}
+
 			if strings.Contains(text, `href="javascript:`) ||
 				strings.Contains(text, `href="data:`) {
 				t.Fatalf("unsafe reference rendered as a link:\n%s", text)
@@ -78,6 +81,7 @@ func TestSnapshotRendersModuleURLAndOrderedReferences(t *testing.T) {
 				if !strings.Contains(text, "data:text/html,&lt;script&gt;alert(1)&lt;/script&gt;") {
 					t.Fatalf("HTML reference was not escaped:\n%s", text)
 				}
+
 				if !strings.Contains(text, "quoted &#34;title&#34; | [docs]") ||
 					!strings.Contains(text, "&amp; more") {
 					t.Fatalf("HTML title was not escaped:\n%s", text)
@@ -116,6 +120,7 @@ func TestSampleRuleSelectorsOmitServiceRules(t *testing.T) {
 		Code:   "ALPHA1001",
 		RuleID: "module_alpha.parse.rule",
 	}
+
 	if got := sampleRuleSelectors(serviceSnapshot); got != want {
 		t.Fatalf("sample selectors=%+v, want %+v", got, want)
 	}

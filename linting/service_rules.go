@@ -82,6 +82,7 @@ func ServiceModuleSpec() lint.ModuleSpec {
 func ServiceRuleSpecs() []lint.RuleSpec {
 	out := make([]lint.RuleSpec, len(serviceRuleSpecs))
 	copy(out, serviceRuleSpecs)
+
 	return out
 }
 
@@ -91,10 +92,12 @@ func ServiceRuleSpecs() []lint.RuleSpec {
 func AppendServiceRules(snapshot lint.RegistrySnapshot) (lint.RegistrySnapshot, error) {
 	module := ServiceModuleSpec()
 	rules := ServiceRuleSpecs()
+
 	snapshot.Modules = append([]lint.ModuleSpec(nil), snapshot.Modules...)
 	snapshot.Rules = append([]lint.RuleSpec(nil), snapshot.Rules...)
 
 	hasModule := false
+
 	for index := range snapshot.Modules {
 		if strings.TrimSpace(snapshot.Modules[index].ID) != module.ID {
 			continue
@@ -118,6 +121,7 @@ func AppendServiceRules(snapshot lint.RegistrySnapshot) (lint.RegistrySnapshot, 
 
 	knownRules := make(map[string]lint.RuleSpec, len(snapshot.Rules))
 	seenServiceRules := make(map[string]struct{}, len(rules))
+
 	for index := range snapshot.Rules {
 		spec := snapshot.Rules[index]
 		id := strings.TrimSpace(spec.ID)
@@ -127,12 +131,14 @@ func AppendServiceRules(snapshot lint.RegistrySnapshot) (lint.RegistrySnapshot, 
 			if !exists || !reflect.DeepEqual(spec, canonical) {
 				return lint.RegistrySnapshot{}, fmt.Errorf("%w: rule %q", ErrReservedServiceIdentity, id)
 			}
+
 			if _, exists := seenServiceRules[id]; exists {
 				return lint.RegistrySnapshot{}, fmt.Errorf("%w: duplicate rule %q", ErrReservedServiceIdentity, id)
 			}
 
 			seenServiceRules[id] = struct{}{}
 		}
+
 		if id != "" {
 			knownRules[id] = spec
 		}
@@ -141,6 +147,7 @@ func AppendServiceRules(snapshot lint.RegistrySnapshot) (lint.RegistrySnapshot, 
 	for index := range rules {
 		spec := rules[index]
 		id := strings.TrimSpace(spec.ID)
+
 		if existing, exists := knownRules[id]; exists {
 			if !reflect.DeepEqual(existing, spec) {
 				return lint.RegistrySnapshot{}, fmt.Errorf("%w: rule %q", ErrReservedServiceIdentity, id)

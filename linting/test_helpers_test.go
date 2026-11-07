@@ -40,6 +40,7 @@ func newEngineForTest() *Engine {
 // mustCompileTestProfile compiles an empty policy or fails the current test.
 func mustCompileTestProfile(t *testing.T, engine *Engine) *Profile {
 	t.Helper()
+
 	profile, err := engine.Compile(RunPolicy{})
 	if err != nil {
 		t.Fatalf("Compile() error: %v", err)

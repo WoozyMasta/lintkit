@@ -63,11 +63,12 @@ func readSnapshotPayload(
 // decodeSnapshot decodes json/yaml snapshot payload to registry snapshot.
 func decodeSnapshot(payload []byte) (lint.RegistrySnapshot, error) {
 	var snapshot lint.RegistrySnapshot
+
 	if err := json.Unmarshal(payload, &snapshot); err != nil {
 		// Use YAML only when the stricter JSON decoder rejects the payload.
 		if yamlErr := yaml.Unmarshal(payload, &snapshot); yamlErr != nil {
 			return lint.RegistrySnapshot{}, fmt.Errorf(
-				"decode snapshot json/yaml: json=%v yaml=%v",
+				"decode snapshot json/yaml: json=%w yaml=%w",
 				err,
 				yamlErr,
 			)

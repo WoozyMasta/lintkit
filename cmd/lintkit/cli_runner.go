@@ -73,6 +73,7 @@ func runWithIO(
 	if programName == "" {
 		programName = "lintkit"
 	}
+
 	// Propagate Ctrl+C cancellation to commands that support context shutdown.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
@@ -100,16 +101,20 @@ func (runner *cliRunner) run(args []string) int {
 	}
 
 	var flagsErr *flags.Error
+
 	if errors.As(err, &flagsErr) {
 		if flagsErr.Type == flags.ErrHelp || flagsErr.Type == flags.ErrVersion {
 			writeCLIError(runner.stdout, err)
+
 			return 0
 		}
 
 		writeCLIError(runner.stderr, err)
+
 		return 2
 	}
 
 	writeCLIError(runner.stderr, err)
+
 	return 1
 }

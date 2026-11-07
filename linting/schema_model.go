@@ -100,6 +100,7 @@ func buildRuleConfigEntry(
 
 	settings.Options = options
 	settings.Enabled = cloneBoolPtr(settings.Enabled)
+
 	if settings.Severity != "" && !isSupportedSeverity(settings.Severity) {
 		return PolicyRuleEntry{}, fmt.Errorf(
 			"rules[%d]: %w: invalid severity %q",
@@ -143,6 +144,7 @@ func normalizePatternList(patterns []string) []string {
 
 	seen := make(map[string]struct{}, len(patterns))
 	out := make([]string, 0, len(patterns))
+
 	for index := range patterns {
 		pattern := strings.TrimSpace(patterns[index])
 		if pattern == "" {

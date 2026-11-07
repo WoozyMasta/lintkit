@@ -23,6 +23,7 @@ func CloneRuleSpec(spec RuleSpec) (RuleSpec, error) {
 	out.Description = strings.TrimSpace(out.Description)
 
 	var err error
+
 	out.References, err = normalizeReferences(out.References, out.ID)
 	if err != nil {
 		return RuleSpec{}, err
@@ -59,6 +60,7 @@ func CloneRuleSpec(spec RuleSpec) (RuleSpec, error) {
 	if out.DefaultSeverity == "" {
 		out.DefaultSeverity = SeverityWarning
 	}
+
 	if !IsSupportedSeverity(out.DefaultSeverity) {
 		return RuleSpec{}, fmt.Errorf(
 			"%w: invalid severity %q for %q",
@@ -164,6 +166,7 @@ func IsValidRuleID(value string) bool {
 	if len(segments) < 2 {
 		return false
 	}
+
 	for _, segment := range segments {
 		if strings.TrimSpace(segment) != segment || !isValidScopeToken(segment) {
 			return false

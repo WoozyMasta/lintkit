@@ -29,6 +29,7 @@ func (provider ProviderFunc) Register(registrar Registrar) error {
 	if provider == nil {
 		return ErrNilRuleProvider
 	}
+
 	if registrar == nil {
 		return ErrNilRuleRegistrar
 	}
@@ -47,6 +48,7 @@ func ComposeProviders(providers ...Provider) Provider {
 			if isNilProvider(provider) {
 				return fmt.Errorf("provider[%d]: %w", index, ErrNilRuleProvider)
 			}
+
 			if err := provider.Register(registrar); err != nil {
 				return fmt.Errorf("provider[%d]: %w", index, err)
 			}

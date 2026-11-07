@@ -14,8 +14,10 @@ import (
 func TestRunTemplate(t *testing.T) {
 	t.Parallel()
 
-	var stdout bytes.Buffer
-	var stderr bytes.Buffer
+	var (
+		stdout bytes.Buffer
+		stderr bytes.Buffer
+	)
 
 	exitCode := runWithIO(
 		[]string{"template", "--template", "table"},
@@ -36,8 +38,10 @@ func TestRunTemplate(t *testing.T) {
 func TestRunTemplateHTML(t *testing.T) {
 	t.Parallel()
 
-	var stdout bytes.Buffer
-	var stderr bytes.Buffer
+	var (
+		stdout bytes.Buffer
+		stderr bytes.Buffer
+	)
 
 	exitCode := runWithIO(
 		[]string{"template", "--template", "html"},

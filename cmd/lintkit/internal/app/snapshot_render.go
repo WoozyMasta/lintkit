@@ -36,10 +36,12 @@ func renderSnapshot(
 	case "json":
 		if options.Pretty {
 			data, err := json.MarshalIndent(orderedSnapshot, "", "  ")
+
 			return data, nil, err
 		}
 
 		data, err := json.Marshal(orderedSnapshot)
+
 		return data, nil, err
 
 	case "yaml":
@@ -47,6 +49,7 @@ func renderSnapshot(
 		if err != nil {
 			return nil, nil, fmt.Errorf("marshal snapshot yaml: %w", err)
 		}
+
 		return data, nil, nil
 
 	case "markdown":

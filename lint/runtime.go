@@ -56,6 +56,7 @@ func IndexByCode[T any, Code comparable](items []T, codeOf func(item T) Code) ma
 	}
 
 	indexed := make(map[Code][]T)
+
 	for _, item := range items {
 		code := codeOf(item)
 		indexed[code] = append(indexed[code], item)

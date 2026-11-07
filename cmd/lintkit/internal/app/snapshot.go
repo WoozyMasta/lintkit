@@ -31,6 +31,7 @@ func (runner *Runner) RunSnapshot(
 
 	outputPath = strings.TrimSpace(outputPath)
 	format := ResolveOutputFormat(flags.Format, outputPath)
+
 	rendered, _, err := renderSnapshot(snapshot, renderOptions{
 		Format: format,
 		Pretty: true,

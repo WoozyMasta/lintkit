@@ -24,6 +24,7 @@ func sentenceCase(value string) string {
 		}
 
 		runes[index] = unicode.ToUpper(runes[index])
+
 		break
 	}
 
@@ -91,6 +92,7 @@ func wrapParagraph(value string, width int) []string {
 	for index := range words {
 		word := words[index]
 		wordLen := utf8.RuneCountInString(word)
+
 		if wordLen > width {
 			if current != "" {
 				lines = append(lines, current)
@@ -101,18 +103,21 @@ func wrapParagraph(value string, width int) []string {
 			lines = append(lines, chunks[:len(chunks)-1]...)
 			current = chunks[len(chunks)-1]
 			currentLen = utf8.RuneCountInString(current)
+
 			continue
 		}
 
 		if current == "" {
 			current = word
 			currentLen = wordLen
+
 			continue
 		}
 
 		if currentLen+1+wordLen <= width {
 			current += " " + word
 			currentLen += 1 + wordLen
+
 			continue
 		}
 
@@ -136,6 +141,7 @@ func chunkByRuneWidth(value string, width int) []string {
 
 	runes := []rune(value)
 	out := make([]string, 0, (len(runes)/width)+1)
+
 	for start := 0; start < len(runes); start += width {
 		end := start + width
 		end = min(end, len(runes))
@@ -149,6 +155,7 @@ func chunkByRuneWidth(value string, width int) []string {
 func normalizeLineEndings(value string) string {
 	value = strings.ReplaceAll(value, "\r\n", "\n")
 	value = strings.ReplaceAll(value, "\r", "\n")
+
 	return value
 }
 

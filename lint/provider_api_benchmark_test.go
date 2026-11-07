@@ -45,8 +45,10 @@ func BenchmarkDiagnosticProviderConvert(b *testing.B) {
 
 				items := make([]int, itemCount)
 				ctx := context.Background()
+
 				b.ReportAllocs()
 				b.ResetTimer()
+
 				for range b.N {
 					if _, err := provider.Convert(ctx, items); err != nil {
 						b.Fatal(err)

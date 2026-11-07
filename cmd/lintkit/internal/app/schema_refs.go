@@ -111,6 +111,7 @@ func resolveSchemaRef(root map[string]any, ref string) (map[string]any, error) {
 
 	current := any(root)
 	segments := strings.Split(strings.TrimPrefix(ref, "#/"), "/")
+
 	for index := range segments {
 		// Decode slash escapes before tilde escapes so `~01` remains `~1`.
 		segment := strings.ReplaceAll(segments[index], "~1", "/")

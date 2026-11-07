@@ -90,6 +90,7 @@ func (registry *Registry) Register(spec lint.RuleSpec) error {
 	if normalized.Code != "" {
 		registry.codeOwners[normalized.Code] = normalized.ID
 	}
+
 	registry.invalidateCachesLocked()
 
 	return nil
@@ -108,6 +109,7 @@ func (registry *Registry) RegisterMany(specs ...lint.RuleSpec) error {
 	normalized := make([]lint.RuleSpec, 0, len(specs))
 	seen := make(map[string]struct{}, len(specs))
 	seenCodes := make(map[string]string, len(specs))
+
 	for index := range specs {
 		item, err := normalizeRuleSpec(specs[index])
 		if err != nil {
@@ -128,6 +130,7 @@ func (registry *Registry) RegisterMany(specs ...lint.RuleSpec) error {
 					item.ID,
 				)
 			}
+
 			seenCodes[item.Code] = item.ID
 		}
 
@@ -159,6 +162,7 @@ func (registry *Registry) RegisterMany(specs ...lint.RuleSpec) error {
 	for index := range normalized {
 		spec := normalized[index]
 		registry.byID[spec.ID] = &spec
+
 		if spec.Code != "" {
 			registry.codeOwners[spec.Code] = spec.ID
 		}
@@ -171,6 +175,7 @@ func (registry *Registry) RegisterMany(specs ...lint.RuleSpec) error {
 	}
 
 	registry.invalidateCachesLocked()
+
 	return nil
 }
 
@@ -201,6 +206,7 @@ func (registry *Registry) Module(id string) (lint.ModuleSpec, bool) {
 	defer registry.mu.RUnlock()
 
 	spec, ok := registry.byModule[key]
+
 	return spec, ok
 }
 
@@ -220,6 +226,7 @@ func (registry *Registry) Modules() []lint.ModuleSpec {
 		}
 
 		sortModuleSpecs(cached)
+
 		registry.cachedModules = cached
 	}
 
@@ -277,6 +284,7 @@ func (registry *Registry) RulesByModule(module string) []lint.RuleSpec {
 	}
 
 	sortRuleSpecs(out)
+
 	return out
 }
 
@@ -297,6 +305,7 @@ func (registry *Registry) Snapshot() lint.RegistrySnapshot {
 			}
 
 			sortModuleSpecs(cachedModules)
+
 			registry.cachedModules = cachedModules
 		}
 
@@ -309,6 +318,7 @@ func (registry *Registry) Snapshot() lint.RegistrySnapshot {
 			}
 
 			sortRuleSpecs(cachedRules)
+
 			registry.cachedRules = cachedRules
 		}
 
@@ -348,6 +358,7 @@ func (registry *Registry) registerModuleLocked(spec lint.ModuleSpec) error {
 	if !exists {
 		registry.byModule[normalized.ID] = normalized
 		registry.invalidateCachesLocked()
+
 		return nil
 	}
 
@@ -358,6 +369,7 @@ func (registry *Registry) registerModuleLocked(spec lint.ModuleSpec) error {
 
 	registry.byModule[normalized.ID] = merged
 	registry.invalidateCachesLocked()
+
 	return nil
 }
 
@@ -391,6 +403,7 @@ func (registry *Registry) rulesView() []lint.RuleSpec {
 		}
 
 		sortRuleSpecs(cached)
+
 		registry.cachedRules = cached
 	}
 
@@ -450,6 +463,7 @@ func sortRuleSpecs(specs []lint.RuleSpec) {
 			if left.Module < right.Module {
 				return -1
 			}
+
 			return 1
 		}
 
@@ -457,6 +471,7 @@ func sortRuleSpecs(specs []lint.RuleSpec) {
 			if left.ID < right.ID {
 				return -1
 			}
+
 			return 1
 		}
 
@@ -471,6 +486,7 @@ func sortModuleSpecs(specs []lint.ModuleSpec) {
 			if left.ID < right.ID {
 				return -1
 			}
+
 			return 1
 		}
 
@@ -478,6 +494,7 @@ func sortModuleSpecs(specs []lint.ModuleSpec) {
 			if left.Name < right.Name {
 				return -1
 			}
+
 			return 1
 		}
 

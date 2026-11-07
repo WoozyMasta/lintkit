@@ -53,6 +53,7 @@ func TestNewCodeSpecWithOptions(t *testing.T) {
 	})
 	spec.Deprecated = true
 	spec.Description = "Longer code description."
+
 	if spec.Enabled == nil || *spec.Enabled {
 		t.Fatal("unexpected enabled flag, want false")
 	}

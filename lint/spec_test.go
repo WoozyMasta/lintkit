@@ -16,6 +16,7 @@ func TestCloneRuleSpecNormalizesAndDetachesReferences(t *testing.T) {
 		{ID: "  local Topic/Case  ", Title: "  First line\nsecond line  "},
 		{URL: "  javascript:resource  ", Title: "  External  "},
 	}
+
 	cloned, err := CloneRuleSpec(RuleSpec{
 		ID:         "module_alpha.rule",
 		Module:     "module_alpha",
@@ -30,15 +31,18 @@ func TestCloneRuleSpecNormalizesAndDetachesReferences(t *testing.T) {
 	if len(cloned.References) != 2 {
 		t.Fatalf("CloneRuleSpec().References=%+v, want two references", cloned.References)
 	}
+
 	if cloned.References[0] != (Reference{ID: "local Topic/Case", Title: "First line\nsecond line"}) {
 		t.Fatalf("first normalized reference=%+v", cloned.References[0])
 	}
+
 	if cloned.References[1] != (Reference{URL: "javascript:resource", Title: "External"}) {
 		t.Fatalf("second normalized reference=%+v", cloned.References[1])
 	}
 
 	input[0].ID = "mutated input"
 	cloned.References[0].ID = "mutated output"
+
 	if input[0].ID == cloned.References[0].ID {
 		t.Fatal("CloneRuleSpec() retained the input reference slice")
 	}
@@ -58,6 +62,7 @@ func TestCloneRuleSpecAllowsEmptyAndUnscopedReferences(t *testing.T) {
 		if err != nil {
 			t.Fatalf("CloneRuleSpec(references=%v) error: %v", references, err)
 		}
+
 		if len(cloned.References) != 0 {
 			t.Fatalf("CloneRuleSpec().References=%v, want empty", cloned.References)
 		}
@@ -97,6 +102,7 @@ func TestNormalizeCodeCatalogConfigModuleDocumentationURL(t *testing.T) {
 	if err != nil {
 		t.Fatalf("normalizeCodeCatalogConfig() error: %v", err)
 	}
+
 	if config.ModuleDocumentationURL != "https://example.com/module" {
 		t.Fatalf("ModuleDocumentationURL=%q, want trimmed URL", config.ModuleDocumentationURL)
 	}
@@ -179,6 +185,7 @@ func TestCloneRuleSpecTrimsOnlyTheFullRuleIDBoundary(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CloneRuleSpec() error: %v", err)
 	}
+
 	if spec.ID != "module_alpha.legacy.deep.rule" {
 		t.Fatalf("ID=%q, want outer whitespace trimmed", spec.ID)
 	}

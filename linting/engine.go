@@ -94,6 +94,7 @@ func (result RunResult) JoinErrors() error {
 // DiagnosticCount returns diagnostic count by severity.
 func (result RunResult) DiagnosticCount(severity lint.Severity) int {
 	count := 0
+
 	for index := range result.Diagnostics {
 		if result.Diagnostics[index].Severity == severity {
 			count++
@@ -114,6 +115,7 @@ func (result *RunResult) SortDiagnostics() {
 			if left.Path < right.Path {
 				return -1
 			}
+
 			return 1
 		}
 
@@ -121,6 +123,7 @@ func (result *RunResult) SortDiagnostics() {
 			if left.Start.Line < right.Start.Line {
 				return -1
 			}
+
 			return 1
 		}
 
@@ -128,6 +131,7 @@ func (result *RunResult) SortDiagnostics() {
 			if left.Start.Column < right.Start.Column {
 				return -1
 			}
+
 			return 1
 		}
 
@@ -135,6 +139,7 @@ func (result *RunResult) SortDiagnostics() {
 			if left.Start.Offset < right.Start.Offset {
 				return -1
 			}
+
 			return 1
 		}
 
@@ -142,6 +147,7 @@ func (result *RunResult) SortDiagnostics() {
 			if left.RuleID < right.RuleID {
 				return -1
 			}
+
 			return 1
 		}
 
@@ -179,6 +185,7 @@ func (engine *Engine) registerRunners(runners ...lint.RuleRunner) error {
 
 	normalized := make([]runnerPair, 0, len(runners))
 	seen := make(map[string]struct{}, len(runners))
+
 	for index := range runners {
 		if isNilRuleRunner(runners[index]) {
 			return fmt.Errorf("%w at index %d", ErrNilRuleRunner, index)
@@ -220,6 +227,7 @@ func (engine *Engine) registerRunners(runners ...lint.RuleRunner) error {
 	}
 
 	engine.runtimeFinalized = false
+
 	return nil
 }
 
@@ -228,6 +236,7 @@ func (engine *Engine) registerDiagnostics(specs ...lint.RuleSpec) error {
 	if engine == nil {
 		return ErrNilEngine
 	}
+
 	if len(specs) == 0 {
 		return nil
 	}
@@ -247,6 +256,7 @@ func (engine *Engine) registerDiagnostics(specs ...lint.RuleSpec) error {
 	}
 
 	engine.runtimeFinalized = false
+
 	return nil
 }
 
@@ -275,6 +285,7 @@ func runRuleCheckSafely(
 		recoveredErr, ok := recovered.(error)
 		if ok {
 			runErr = fmt.Errorf("%w: %w", ErrRuleRunnerPanic, recoveredErr)
+
 			return
 		}
 
@@ -293,9 +304,11 @@ func (engine *Engine) finalizeRuntimeRunners() {
 	rules := engine.registry.Rules()
 	orderedRuntime := make([]runtimeRule, 0, len(engine.runners))
 	runtimeByID := make(map[string]runtimeRule, len(engine.runners))
+
 	for index := range rules {
 		ruleID := rules[index].ID
 		runner, exists := engine.runners[ruleID]
+
 		if !exists {
 			continue
 		}
@@ -304,6 +317,7 @@ func (engine *Engine) finalizeRuntimeRunners() {
 		if spec == nil {
 			continue
 		}
+
 		item := runtimeRule{
 			Runner: runner,
 			Spec:   spec,
@@ -315,6 +329,7 @@ func (engine *Engine) finalizeRuntimeRunners() {
 	engine.orderedRuntimeRules = orderedRuntime
 	engine.runtimeByID = runtimeByID
 	ruleByID := make(map[string]*lint.RuleSpec, len(rules))
+
 	for index := range rules {
 		if spec := engine.registry.rulePointer(rules[index].ID); spec != nil {
 			ruleByID[rules[index].ID] = spec
@@ -345,6 +360,7 @@ func suppressionDecision(
 	}
 
 	decision.Scope = lint.NormalizeSuppressionScope(decision.Scope)
+
 	return decision
 }
 

@@ -16,6 +16,7 @@ func testSnapshotJSON(t *testing.T) []byte {
 	t.Helper()
 
 	disabled := false
+
 	return testSnapshotJSONWithRules(t, []lint.RuleSpec{
 		{
 			ID:               "module_alpha.parse.trailing-comma",

@@ -22,6 +22,7 @@ func TestRegistryExportJSON(t *testing.T) {
 	}
 
 	var snapshot lint.RegistrySnapshot
+
 	if err := json.Unmarshal(payload, &snapshot); err != nil {
 		t.Fatalf("Unmarshal(export) error: %v", err)
 	}

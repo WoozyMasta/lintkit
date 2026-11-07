@@ -67,9 +67,11 @@ func ValidateCatalogContract(
 
 	codeByID := make(map[string]lint.CodeSpec, len(catalog))
 	idByCode := make(map[lint.Code]string, len(catalog))
+
 	for index := range catalog {
 		spec := catalog[index]
 		code := spec.Code
+
 		if code == 0 {
 			return fmt.Errorf("catalog contract: catalog[%d] has empty code", index)
 		}
@@ -82,6 +84,7 @@ func ValidateCatalogContract(
 		if spec.Severity == "" {
 			spec.Severity = lint.SeverityWarning
 		}
+
 		if !lint.IsSupportedSeverity(spec.Severity) {
 			return fmt.Errorf(
 				"catalog contract: code %q has unsupported severity %q",

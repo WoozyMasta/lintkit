@@ -85,6 +85,7 @@ func diagnosticsAtOrAbove(
 
 	out := make([]Diagnostic, 0, len(diagnostics))
 	thresholdRank := SeverityRank(threshold)
+
 	for index := range diagnostics {
 		if SeverityRank(diagnostics[index].Severity) < thresholdRank {
 			continue
@@ -104,6 +105,7 @@ func highestDiagnosticsSeverity(diagnostics []Diagnostic) Severity {
 
 	highest := Severity("")
 	highestRank := 0
+
 	for index := range diagnostics {
 		rank := SeverityRank(diagnostics[index].Severity)
 		if rank <= highestRank {

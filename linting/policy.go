@@ -63,6 +63,7 @@ func ScopeSelector(module string, scope string) (string, error) {
 // It accepts numeric-only codes.
 func CodeSelector(code string) (string, error) {
 	normalizedCode := strings.TrimSpace(code)
+
 	selector, err := parseRuleSelector(normalizedCode)
 	if err != nil {
 		return "", err

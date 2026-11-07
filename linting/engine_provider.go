@@ -27,17 +27,20 @@ func NewEngine(providers ...lint.Provider) (*Engine, error) {
 	for index, provider := range providers {
 		if isNilProvider(provider) {
 			registrar.Close()
+
 			return nil, fmt.Errorf("provider[%d]: %w", index, lint.ErrNilRuleProvider)
 		}
 
 		if err := provider.Register(registrar); err != nil {
 			registrar.Close()
+
 			return nil, fmt.Errorf("provider[%d]: %w", index, err)
 		}
 	}
 
 	registrar.Close()
 	engine.finalizeRuntimeRunners()
+
 	return engine, nil
 }
 
@@ -80,6 +83,7 @@ func (registrar *engineBuildRegistrar) RegisterRunners(runners ...lint.RuleRunne
 // Close makes a retained registrar reject later writes.
 func (registrar *engineBuildRegistrar) Close() {
 	registrar.mu.Lock()
+
 	registrar.closed = true
 	registrar.mu.Unlock()
 }

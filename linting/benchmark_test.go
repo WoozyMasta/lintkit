@@ -37,8 +37,10 @@ func (runner benchmarkRunner) Check(_ context.Context, _ *lint.RuleContext, emit
 // benchmarkEngineWithRules builds an engine with metadata and executable rules.
 func benchmarkEngineWithRules(b *testing.B, ruleCount, executableCount int, emit bool) *Engine {
 	b.Helper()
+
 	engine := newUnpublishedEngine()
 	specs := make([]lint.RuleSpec, ruleCount)
+
 	for i := range specs {
 		specs[i] = lint.RuleSpec{
 			ID:              fmt.Sprintf("module_bench.rule-%05d", i),
@@ -47,9 +49,11 @@ func benchmarkEngineWithRules(b *testing.B, ruleCount, executableCount int, emit
 			DefaultSeverity: lint.SeverityWarning,
 		}
 	}
+
 	if executableCount > ruleCount {
 		b.Fatalf("executables %d exceed rules %d", executableCount, ruleCount)
 	}
+
 	if err := engine.registerDiagnostics(specs[executableCount:]...); err != nil {
 		b.Fatal(err)
 	}
@@ -58,6 +62,7 @@ func benchmarkEngineWithRules(b *testing.B, ruleCount, executableCount int, emit
 	for i := range runners {
 		runners[i] = benchmarkRunner{spec: specs[i], emit: emit && i == 0}
 	}
+
 	if err := engine.registerRunners(runners...); err != nil {
 		b.Fatal(err)
 	}
@@ -74,6 +79,7 @@ func benchmarkPolicyForRules(ruleCount, entryCount int) RunPolicy {
 			Settings: RuleSettings{Severity: lint.SeverityInfo},
 		})
 	}
+
 	return RunPolicy{Entries: entries}
 }
 
@@ -117,8 +123,10 @@ func BenchmarkProfileCompile(b *testing.B) {
 					if workload.mixed {
 						policy = benchmarkMixedPolicyForRules(count, workload.count)
 					}
+
 					b.ReportAllocs()
 					b.ResetTimer()
+
 					for i := 0; i < b.N; i++ {
 						if _, err := engine.Compile(policy); err != nil {
 							b.Fatal(err)
@@ -139,6 +147,7 @@ func BenchmarkPreparedDiagnostics(b *testing.B) {
 
 			b.Run(fmt.Sprintf("rules_%d/findings_%d", ruleCount, findingCount), func(b *testing.B) {
 				engine := benchmarkEngineWithRules(b, ruleCount, 0, false)
+
 				profile, err := engine.Compile(RunPolicy{})
 				if err != nil {
 					b.Fatal(err)
@@ -146,12 +155,17 @@ func BenchmarkPreparedDiagnostics(b *testing.B) {
 
 				findings := make([]lint.Diagnostic, findingCount)
 				for i := range findings {
-					findings[i] = lint.Diagnostic{RuleID: fmt.Sprintf("module_bench.rule-%05d", i), Message: "native finding"}
+					findings[i] = lint.Diagnostic{
+						RuleID:  fmt.Sprintf("module_bench.rule-%05d", i),
+						Message: "native finding",
+					}
 				}
 
 				target := lint.Target{Path: "src/input.cfg", Kind: "cfg"}
+
 				b.ReportAllocs()
 				b.ResetTimer()
+
 				for i := 0; i < b.N; i++ {
 					plan, err := profile.Prepare(context.Background(), target, RunOptions{})
 					if err != nil {
@@ -162,6 +176,7 @@ func BenchmarkPreparedDiagnostics(b *testing.B) {
 					if err != nil {
 						b.Fatal(err)
 					}
+
 					if len(result.Diagnostics) != findingCount {
 						b.Fatalf("got %d findings, want %d", len(result.Diagnostics), findingCount)
 					}
@@ -173,23 +188,29 @@ func BenchmarkPreparedDiagnostics(b *testing.B) {
 
 func BenchmarkProfileManyTargets(b *testing.B) {
 	engine := benchmarkEngineWithRules(b, 4096, 16, false)
+
 	profile, err := engine.Compile(benchmarkPolicyForRules(4096, 512))
 	if err != nil {
 		b.Fatal(err)
 	}
 
 	target := lint.Target{Path: "src/input.cfg", Kind: "cfg"}
+
 	b.ReportAllocs()
 	b.ResetTimer()
+
 	for i := 0; i < b.N; i++ {
 		target.Path = fmt.Sprintf("src/%d/input.cfg", i)
+
 		plan, err := profile.Prepare(context.Background(), target, RunOptions{})
 		if err != nil {
 			b.Fatal(err)
 		}
+
 		if _, err := plan.Decision(context.Background(), "module_bench.rule-00015"); err != nil {
 			b.Fatal(err)
 		}
+
 		if _, err := plan.Run(context.Background(), RunInput{}); err != nil {
 			b.Fatal(err)
 		}
@@ -200,14 +221,17 @@ func BenchmarkExecutableRules(b *testing.B) {
 	for _, count := range []int{16, 128} {
 		b.Run(fmt.Sprintf("rules_%d", count), func(b *testing.B) {
 			engine := benchmarkEngineWithRules(b, count, count, true)
+
 			profile, err := engine.Compile(RunPolicy{})
 			if err != nil {
 				b.Fatal(err)
 			}
 
 			target := lint.Target{Path: "src/input.cfg", Kind: "cfg"}
+
 			b.ReportAllocs()
 			b.ResetTimer()
+
 			for i := 0; i < b.N; i++ {
 				plan, err := profile.Prepare(context.Background(), target, RunOptions{})
 				if err != nil {
@@ -230,6 +254,7 @@ func BenchmarkExecutableRules(b *testing.B) {
 
 func BenchmarkPreparedDiagnosticsEndToEnd(b *testing.B) {
 	engine := benchmarkEngineWithRules(b, 32, 16, false)
+
 	provider, err := lint.NewDiagnosticProvider(
 		lint.CodeCatalogConfig{Module: "native_bench", CodePrefix: "NB"},
 		[]lint.CodeSpec{{Code: 1, Name: "finding", Message: "native finding"}},
@@ -237,13 +262,14 @@ func BenchmarkPreparedDiagnosticsEndToEnd(b *testing.B) {
 			return 1, lint.Diagnostic{Message: message}
 		},
 	)
-
 	if err != nil {
 		b.Fatal(err)
 	}
+
 	if err := engine.registerModule(provider.Catalog().ModuleSpec()); err != nil {
 		b.Fatal(err)
 	}
+
 	if err := engine.registerDiagnostics(provider.Catalog().RuleSpecs()...); err != nil {
 		b.Fatal(err)
 	}
@@ -254,8 +280,10 @@ func BenchmarkPreparedDiagnosticsEndToEnd(b *testing.B) {
 	}
 
 	target := lint.Target{Path: "src/input.cfg", Kind: "cfg"}
+
 	b.ReportAllocs()
 	b.ResetTimer()
+
 	for b.Loop() {
 		findings, err := provider.Convert(context.Background(), []string{"native finding"})
 		if err != nil {
@@ -271,6 +299,7 @@ func BenchmarkPreparedDiagnosticsEndToEnd(b *testing.B) {
 		if err != nil {
 			b.Fatal(err)
 		}
+
 		if len(result.Diagnostics) != 1 {
 			b.Fatal("unexpected end-to-end diagnostic count")
 		}
@@ -281,20 +310,25 @@ func BenchmarkRuleDecision(b *testing.B) {
 	for _, entryCount := range []int{1, 64, 512} {
 		b.Run(fmt.Sprintf("entries_%d", entryCount), func(b *testing.B) {
 			engine := benchmarkEngineWithRules(b, 4096, 0, false)
+
 			profile, err := engine.Compile(benchmarkMixedPolicyForRules(4096, entryCount))
 			if err != nil {
 				b.Fatal(err)
 			}
 
 			target := lint.Target{Path: "src/input.cfg", Kind: "cfg"}
+
 			b.ReportAllocs()
 			b.ResetTimer()
+
 			for i := 0; i < b.N; i++ {
 				target.Path = fmt.Sprintf("src/%d/input.cfg", i)
+
 				plan, err := profile.Prepare(context.Background(), target, RunOptions{})
 				if err != nil {
 					b.Fatal(err)
 				}
+
 				if _, err := plan.Decision(context.Background(), "module_bench.rule-00000"); err != nil {
 					b.Fatal(err)
 				}
@@ -305,6 +339,7 @@ func BenchmarkRuleDecision(b *testing.B) {
 
 func BenchmarkSuppression(b *testing.B) {
 	engine := benchmarkEngineWithRules(b, 32, 0, false)
+
 	profile, err := engine.Compile(RunPolicy{})
 	if err != nil {
 		b.Fatal(err)
@@ -312,9 +347,11 @@ func BenchmarkSuppression(b *testing.B) {
 
 	finding := lint.Diagnostic{RuleID: "module_bench.rule-00000", Message: "native finding"}
 	target := lint.Target{Path: "src/input.cfg", Kind: "cfg"}
+
 	for _, enabled := range []bool{false, true} {
 		name := "off"
 		options := RunOptions{}
+
 		if enabled {
 			name = "on"
 			options.Suppressions = lint.SuppressionSetFunc(
@@ -327,6 +364,7 @@ func BenchmarkSuppression(b *testing.B) {
 		b.Run(name, func(b *testing.B) {
 			b.ReportAllocs()
 			b.ResetTimer()
+
 			for i := 0; i < b.N; i++ {
 				plan, err := profile.Prepare(context.Background(), target, options)
 				if err != nil {
@@ -337,6 +375,7 @@ func BenchmarkSuppression(b *testing.B) {
 				if err != nil {
 					b.Fatal(err)
 				}
+
 				if len(result.Diagnostics)+len(result.Suppressed) != 1 {
 					b.Fatal("unexpected suppression benchmark result")
 				}
@@ -347,12 +386,14 @@ func BenchmarkSuppression(b *testing.B) {
 
 func BenchmarkConcurrentRuns(b *testing.B) {
 	engine := benchmarkEngineWithRules(b, 512, 16, false)
+
 	profile, err := engine.Compile(RunPolicy{})
 	if err != nil {
 		b.Fatal(err)
 	}
 
 	target := lint.Target{Path: "src/input.cfg", Kind: "cfg"}
+
 	b.ReportAllocs()
 	b.ResetTimer()
 	b.RunParallel(func(pb *testing.PB) {
@@ -360,8 +401,10 @@ func BenchmarkConcurrentRuns(b *testing.B) {
 			plan, err := profile.Prepare(context.Background(), target, RunOptions{})
 			if err != nil {
 				b.Error(err)
+
 				continue
 			}
+
 			if _, err := plan.Run(context.Background(), RunInput{}); err != nil {
 				b.Error(err)
 			}
@@ -373,6 +416,7 @@ func BenchmarkRegistryExport(b *testing.B) {
 	engine := benchmarkEngineWithRules(b, 4096, 0, false)
 	b.ReportAllocs()
 	b.ResetTimer()
+
 	for i := 0; i < b.N; i++ {
 		if _, err := engine.ExportJSON(false); err != nil {
 			b.Fatal(err)
@@ -404,6 +448,7 @@ func BenchmarkProviderComposition(b *testing.B) {
 
 			b.ReportAllocs()
 			b.ResetTimer()
+
 			for i := 0; i < b.N; i++ {
 				if _, err := NewEngine(providers...); err != nil {
 					b.Fatal(err)

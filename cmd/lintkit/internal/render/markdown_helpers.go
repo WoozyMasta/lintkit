@@ -64,6 +64,7 @@ func markdownReferences(references []lint.Reference) string {
 
 			items = append(items, field.name+": "+markdownCodeSpan(field.value))
 		}
+
 		if len(items) == 0 {
 			continue
 		}
@@ -71,6 +72,7 @@ func markdownReferences(references []lint.Reference) string {
 		if len(lines) == 0 {
 			lines = append(lines, "* References:")
 		}
+
 		lines = append(lines, "  * "+strings.Join(items, "; "))
 	}
 
@@ -85,9 +87,11 @@ func markdownCodeSpan(value string) string {
 	}
 
 	maxRun := 0
+
 	for index := 0; index < len(value); {
 		if value[index] != '`' {
 			index++
+
 			continue
 		}
 
@@ -95,10 +99,12 @@ func markdownCodeSpan(value string) string {
 		for index < len(value) && value[index] == '`' {
 			index++
 		}
+
 		maxRun = max(maxRun, index-start)
 	}
 
 	delimiter := strings.Repeat("`", maxRun+1)
+
 	if strings.HasPrefix(value, " ") || strings.HasSuffix(value, " ") ||
 		strings.HasPrefix(value, "`") || strings.HasSuffix(value, "`") {
 		value = " " + value + " "
@@ -198,13 +204,16 @@ func markdownHeadingAnchor(value string) string {
 	}
 
 	var builder strings.Builder
+
 	builder.Grow(len(trimmed))
+
 	lastDash := false
 
 	for _, item := range trimmed {
 		switch {
 		case unicode.IsLetter(item), unicode.IsDigit(item), item == '_':
 			builder.WriteRune(item)
+
 			lastDash = false
 
 		case unicode.IsSpace(item), item == '-':
@@ -214,6 +223,7 @@ func markdownHeadingAnchor(value string) string {
 			}
 
 			builder.WriteByte('-')
+
 			lastDash = true
 		}
 	}

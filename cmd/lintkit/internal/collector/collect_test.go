@@ -26,9 +26,11 @@ func TestDetectProviderImportPaths(t *testing.T) {
 
 	root := t.TempDir()
 	providerDir := filepath.Join(root, "provider")
+
 	if err := os.MkdirAll(providerDir, 0o750); err != nil {
 		t.Fatal(err)
 	}
+
 	contents := `package provider
 
 type Provider struct{}
@@ -38,6 +40,7 @@ func (Provider) NewLintProvider() (Provider, error) { return Provider{}, nil }
 func NewLintProviderWithArgs(int) (Provider, error) { return Provider{}, nil }
 `
 	providerPath := filepath.Join(providerDir, "provider.go")
+
 	if err := os.WriteFile(providerPath, []byte(contents), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -50,6 +53,7 @@ func NewLintProviderWithArgs(int) (Provider, error) { return Provider{}, nil }
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if len(got) != 1 || got[0] != "example.com/provider" {
 		t.Fatalf("detectProviderImportPaths()=%v, want provider candidate", got)
 	}
@@ -84,6 +88,7 @@ func NewLintProvider() (any, error) { return nil, nil }
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if !slices.Equal(got, []string{"example.com/provider"}) {
 		t.Fatalf("detectProviderImportPaths()=%v, want cgo provider", got)
 	}
@@ -169,6 +174,7 @@ func TestBuildCollectorProgramQuotesFailureMessage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if _, err := parser.ParseFile(
 		token.NewFileSet(), "collector.go", program, parser.AllErrors,
 	); err != nil {
@@ -200,6 +206,7 @@ func TestRunCollectorCancellationCleansGeneratedSource(t *testing.T) {
 	collectorDir := t.TempDir()
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
+
 	_, err := RunCollector(
 		ctx,
 		t.TempDir(),
@@ -211,10 +218,12 @@ func TestRunCollectorCancellationCleansGeneratedSource(t *testing.T) {
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("RunCollector(canceled) error=%v, want context.Canceled", err)
 	}
+
 	entries, err := os.ReadDir(collectorDir)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if len(entries) != 0 {
 		t.Fatalf("collector temp dir has %d entries after cancellation", len(entries))
 	}
@@ -227,6 +236,7 @@ func TestCollectSnapshotProviderFactory(t *testing.T) {
 	}
 
 	root := t.TempDir()
+
 	moduleRoot, err := lintkitModuleRoot()
 	if err != nil {
 		t.Fatal(err)
@@ -355,6 +365,7 @@ func NewLintProvider() (lint.Provider, error) {
 		got[0].ID != "language.basics" || got[1].URL != "https://example.com/fixture/bad-input" {
 		t.Fatalf("catalog references=%+v", got)
 	}
+
 	if got := snapshot.Rules[2].References; len(got) != 1 || got[0].URL != "https://example.com/runner" {
 		t.Fatalf("runner references=%+v", got)
 	}
@@ -504,6 +515,7 @@ func NewLintProvider(string) (lint.Provider, error) {
 // writeFixtureFile creates a fixture's parent directory and writes its contents.
 func writeFixtureFile(t *testing.T, path string, contents string) {
 	t.Helper()
+
 	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 		t.Fatal(err)
 	}
@@ -531,10 +543,12 @@ func lintkitModuleRoot() (string, error) {
 // copyFixtureFile copies a fixture file without changing its contents.
 func copyFixtureFile(t *testing.T, source string, destination string) {
 	t.Helper()
+
 	input, err := os.Open(source)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	t.Cleanup(func() {
 		if err := input.Close(); err != nil {
 			t.Errorf("Close() error: %v", err)

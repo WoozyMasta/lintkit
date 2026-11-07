@@ -80,6 +80,7 @@ func RebaseCodePrefix(prefix string, code string) string {
 // normalizeCodePrefix normalizes one exported code prefix token.
 func normalizeCodePrefix(prefix string) string {
 	value := strings.TrimSpace(prefix)
+
 	return value
 }
 
@@ -139,6 +140,7 @@ func splitPublicCodeToken(value string) (string, bool) {
 
 	prefix := normalized[:digitStart]
 	digits := normalized[digitStart:]
+
 	if prefix == "" {
 		return digits, true
 	}

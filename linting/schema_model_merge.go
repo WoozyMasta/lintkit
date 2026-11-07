@@ -92,6 +92,7 @@ func appendMergedRuleConfigs(
 
 		settings.Options = options
 		settings.Enabled = cloneBoolPtr(settings.Enabled)
+
 		if settings.Severity != "" && !isSupportedSeverity(settings.Severity) {
 			return fmt.Errorf("%w: invalid severity %q", ErrInvalidRunPolicy, settings.Severity)
 		}

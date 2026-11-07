@@ -36,6 +36,7 @@ func parseCLIArgs(args []string, runner *cliRunner) error {
 	)
 	parser.Name = runner.programName
 	fields := flags.VersionFieldsCore
+
 	if BuildTime.IsZero() {
 		fields &^= flags.VersionFieldBuilt
 	}
@@ -48,14 +49,17 @@ func parseCLIArgs(args []string, runner *cliRunner) error {
 		RevisionTime: BuildTime,
 		URL:          URL,
 	})
+
 	if err := parser.EnsureBuiltinCommands(); err != nil {
 		return err
 	}
+
 	if err := parser.SetBuiltinCommandHidden("docs", true); err != nil {
 		return err
 	}
 
 	applyCommandLongDescriptions(parser)
+
 	if err := setCommandExamples(parser, options); err != nil {
 		return err
 	}

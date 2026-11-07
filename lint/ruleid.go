@@ -27,6 +27,7 @@ func BuildRuleID(
 
 	scopeToken := ruleIDToken(scope)
 	descriptionToken := ruleIDToken(description)
+
 	if len(descriptionToken) < minRuleIDDescriptionTokenLength {
 		descriptionToken = ""
 	}
@@ -34,6 +35,7 @@ func BuildRuleID(
 	if descriptionToken == "" {
 		descriptionToken = ruleIDToken(FormatCode(fallback))
 	}
+
 	if descriptionToken == "" {
 		descriptionToken = "rule"
 	}
@@ -53,11 +55,15 @@ func ruleIDToken(value string) string {
 	}
 
 	var builder strings.Builder
+
 	builder.Grow(len(trimmed))
+
 	lastDash := false
+
 	for _, r := range trimmed {
 		if isASCIIIDLetter(r) || isASCIIIDDigit(r) {
 			builder.WriteRune(asciiLower(r))
+
 			lastDash = false
 
 			continue
@@ -68,6 +74,7 @@ func ruleIDToken(value string) string {
 		}
 
 		builder.WriteByte('-')
+
 		lastDash = true
 	}
 

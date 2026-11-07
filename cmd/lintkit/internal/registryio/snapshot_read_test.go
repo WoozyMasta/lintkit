@@ -46,6 +46,7 @@ func TestReadSnapshotEmptyStdinError(t *testing.T) {
 
 	emptyErr := errors.New("empty stdin")
 	_, err := ReadSnapshot("-", strings.NewReader("   "), emptyErr)
+
 	if !errors.Is(err, emptyErr) {
 		t.Fatalf("ReadSnapshot(empty stdin) error=%v, want emptyErr", err)
 	}
@@ -104,6 +105,7 @@ func TestReadSnapshotMetadataRoundTrip(t *testing.T) {
 					t.Fatalf("RegisterModule() error: %v", err)
 				}
 			}
+
 			if err := registry.RegisterMany(decoded.Rules...); err != nil {
 				t.Fatalf("RegisterMany() error: %v", err)
 			}
@@ -113,6 +115,7 @@ func TestReadSnapshotMetadataRoundTrip(t *testing.T) {
 				exported.Modules[0].DocumentationURL != input.Modules[0].DocumentationURL {
 				t.Fatalf("exported module metadata=%+v", exported.Modules)
 			}
+
 			if len(exported.Rules) != 1 {
 				t.Fatalf("len(exported.Rules)=%d, want 1", len(exported.Rules))
 			}
@@ -123,6 +126,7 @@ func TestReadSnapshotMetadataRoundTrip(t *testing.T) {
 					exported.Rules[0].References, input.Rules[0].References,
 				)
 			}
+
 			if exported.Rules[0].Description != input.Rules[0].Description {
 				t.Fatalf(
 					"exported description=%q, want %q",

@@ -19,6 +19,7 @@ type referenceRandom struct{ state uint64 }
 
 func TestProfileDecisionMatchesSequentialReference(t *testing.T) {
 	const seed int64 = 0x51A7E
+
 	random := referenceRandom{state: uint64(seed)}
 	specs := []lint.RuleSpec{
 		{
@@ -58,10 +59,13 @@ func TestProfileDecisionMatchesSequentialReference(t *testing.T) {
 	for caseIndex := range 80 {
 		policy := RunPolicy{}
 		entryCount := 1 + random.intN(12)
+
 		for entryIndex := range entryCount {
 			entry := PolicyRuleEntry{Selector: selectors[random.intN(len(selectors))]}
 			if random.intN(3) == 0 {
-				entry.Matcher = PathMatcherFunc(func(path string, _ bool) bool { return strings.HasPrefix(path, "src/") })
+				entry.Matcher = PathMatcherFunc(
+					func(path string, _ bool) bool { return strings.HasPrefix(path, "src/") },
+				)
 			}
 
 			if random.intN(2) == 0 {
@@ -76,6 +80,7 @@ func TestProfileDecisionMatchesSequentialReference(t *testing.T) {
 
 			policy.Entries = append(policy.Entries, entry)
 		}
+
 		if random.intN(8) == 0 {
 			disabled := false
 			policy.Enabled = &disabled
@@ -136,6 +141,7 @@ func TestProfileDecisionMatchesSequentialReference(t *testing.T) {
 				seed, caseIndex, result.Diagnostics,
 			)
 		}
+
 		if !wantEnabled && len(result.Diagnostics) != 0 {
 			t.Fatalf(
 				"seed=%d case=%d Run() emitted disabled finding: %+v",
@@ -155,11 +161,13 @@ func sequentialReferenceDecision(policy RunPolicy, spec lint.RuleSpec, target li
 	if want.DefaultSeverity == "" {
 		want.DefaultSeverity = lint.SeverityWarning
 	}
+
 	pathEnabled := (policy.Enabled == nil || *policy.Enabled) &&
 		(policy.Include == nil || policy.Include.Match(target.Path, target.IsDir)) &&
 		(policy.Exclude == nil || !policy.Exclude.Match(target.Path, target.IsDir))
 	if !pathEnabled {
 		want.Enabled = false
+
 		return want
 	}
 
@@ -174,6 +182,7 @@ func sequentialReferenceDecision(policy RunPolicy, spec lint.RuleSpec, target li
 			selector == spec.Module+".*" ||
 			selector == spec.Module+"."+spec.Scope+".*" ||
 			selector == spec.Code
+
 		if !matches {
 			continue
 		}
@@ -181,10 +190,12 @@ func sequentialReferenceDecision(policy RunPolicy, spec lint.RuleSpec, target li
 		if entry.Settings.Enabled != nil {
 			want.Enabled = *entry.Settings.Enabled
 		}
+
 		if entry.Settings.Severity != "" {
 			severity := entry.Settings.Severity
 			want.SeverityOverride = &severity
 		}
+
 		if entry.Settings.Options != nil {
 			want.Options = entry.Settings.Options
 		}
@@ -196,6 +207,7 @@ func sequentialReferenceDecision(policy RunPolicy, spec lint.RuleSpec, target li
 	}
 
 	want.Options = cloned
+
 	return want
 }
 
@@ -205,5 +217,6 @@ func boolPointer(value bool) *bool { return &value }
 // intN returns a reproducible pseudo-random integer in [0, limit).
 func (random *referenceRandom) intN(limit int) int {
 	random.state = random.state*6364136223846793005 + 1442695040888963407
+
 	return int(random.state % uint64(limit)) //nolint:gosec // limit is a positive test bound.
 }

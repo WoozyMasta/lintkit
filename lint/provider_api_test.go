@@ -23,16 +23,19 @@ type apiCaptureRegistrar struct {
 
 func (registrar *apiCaptureRegistrar) RegisterModule(spec ModuleSpec) error {
 	registrar.modules = append(registrar.modules, spec)
+
 	return nil
 }
 
 func (registrar *apiCaptureRegistrar) RegisterDiagnostics(specs ...RuleSpec) error {
 	registrar.diagnostics = append(registrar.diagnostics, specs...)
+
 	return nil
 }
 
 func (registrar *apiCaptureRegistrar) RegisterRunners(runners ...RuleRunner) error {
 	registrar.runners = append(registrar.runners, runners...)
+
 	return nil
 }
 
@@ -64,14 +67,17 @@ func TestDiagnosticProviderRegistersMetadataAndConvertsNativeItems(t *testing.T)
 	}
 
 	var registrar apiCaptureRegistrar
+
 	if err := provider.Register(&registrar); err != nil {
 		t.Fatalf("Register() error: %v", err)
 	}
+
 	if len(registrar.modules) != 1 ||
 		registrar.modules[0].Description != "Native parser diagnostics." ||
 		registrar.modules[0].DocumentationURL != "https://example.com/parser" {
 		t.Fatalf("registered modules=%+v", registrar.modules)
 	}
+
 	if len(registrar.diagnostics) != 1 ||
 		len(registrar.runners) != 0 {
 		t.Fatalf(
@@ -79,6 +85,7 @@ func TestDiagnosticProviderRegistersMetadataAndConvertsNativeItems(t *testing.T)
 			len(registrar.diagnostics), len(registrar.runners),
 		)
 	}
+
 	if len(registrar.diagnostics[0].References) != 1 ||
 		registrar.diagnostics[0].References[0].ID != "language.basics" {
 		t.Fatalf("registered references=%+v", registrar.diagnostics[0].References)
@@ -90,9 +97,11 @@ func TestDiagnosticProviderRegistersMetadataAndConvertsNativeItems(t *testing.T)
 	if err != nil {
 		t.Fatalf("Convert() error: %v", err)
 	}
+
 	if len(got) != 1 || got[0].RuleID != "parser.parse.unexpected-token" || got[0].Code != "PARSER1001" {
 		t.Fatalf("Convert()=%+v", got)
 	}
+
 	if got[0].Message != "native message" {
 		t.Fatalf("message=%q, want native message", got[0].Message)
 	}
@@ -110,6 +119,7 @@ func TestDiagnosticProviderRejectsUnknownAndForgedIdentity(t *testing.T) {
 		return 1001, Diagnostic{RuleID: "parser.other.rule"}
 	}
 	_, err = provider.Convert(context.Background(), []nativeTestDiagnostic{{code: 1001}})
+
 	if !errors.Is(err, ErrInvalidDiagnosticIdentity) {
 		t.Fatalf("forged identity error=%v, want ErrInvalidDiagnosticIdentity", err)
 	}
@@ -117,6 +127,7 @@ func TestDiagnosticProviderRejectsUnknownAndForgedIdentity(t *testing.T) {
 
 func TestDiagnosticProviderChecksCancellationDuringConversion(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
+
 	provider, err := NewDiagnosticProvider(
 		CodeCatalogConfig{Module: "parser", CodePrefix: "PARSER"},
 		[]CodeSpec{{Code: 1001, Name: "issue", Message: "issue"}},
@@ -124,6 +135,7 @@ func TestDiagnosticProviderChecksCancellationDuringConversion(t *testing.T) {
 			if item == 1 {
 				cancel()
 			}
+
 			return 1001, Diagnostic{Message: "issue"}
 		},
 	)
@@ -135,6 +147,7 @@ func TestDiagnosticProviderChecksCancellationDuringConversion(t *testing.T) {
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("Convert() error=%v, want context.Canceled", err)
 	}
+
 	if got != nil {
 		t.Fatalf("Convert() returned partial findings: %+v", got)
 	}
@@ -142,11 +155,13 @@ func TestDiagnosticProviderChecksCancellationDuringConversion(t *testing.T) {
 
 func TestDiagnosticProviderChecksCancellationAfterLastConversion(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
+
 	provider, err := NewDiagnosticProvider(
 		CodeCatalogConfig{Module: "parser", CodePrefix: "PARSER"},
 		[]CodeSpec{{Code: 1001, Name: "issue", Message: "issue"}},
 		func(int) (Code, Diagnostic) {
 			cancel()
+
 			return 1001, Diagnostic{Message: "issue"}
 		},
 	)
@@ -176,6 +191,7 @@ func TestCodeCatalogUsesStableIdentityAndDetachedOptions(t *testing.T) {
 		CodePrefix: "PARSER",
 		FileKinds:  []FileKind{"default.cfg"},
 	}
+
 	catalog, err := NewCodeCatalog(config, rows)
 	if err != nil {
 		t.Fatalf("NewCodeCatalog() error: %v", err)
@@ -190,11 +206,13 @@ func TestCodeCatalogUsesStableIdentityAndDetachedOptions(t *testing.T) {
 	if !ok {
 		t.Fatal("Rule(1001) not found")
 	}
+
 	if rule.ID != "parser.same-rule" ||
 		rule.Message != "old wording" ||
 		rule.Code != "CUSTOM1001" {
 		t.Fatalf("stored rule=%+v", rule)
 	}
+
 	if len(rule.FileKinds) != 1 ||
 		rule.FileKinds[0] != "source.cfg" {
 		t.Fatalf("stored file kinds=%v", rule.FileKinds)
@@ -203,6 +221,7 @@ func TestCodeCatalogUsesStableIdentityAndDetachedOptions(t *testing.T) {
 	nested := rule.DefaultOptions.(map[string]any)["nested"].([]any)
 	nested[0] = "mutated output"
 	again, ok := catalog.Rule(1001)
+
 	if !ok || again.DefaultOptions.(map[string]any)["nested"].([]any)[0] != "before" {
 		t.Fatalf("catalog options changed through returned rule: %+v", again.DefaultOptions)
 	}
@@ -221,6 +240,7 @@ func TestCodeCatalogUsesStableIdentityAndDetachedOptions(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewCodeCatalog(changed message) error: %v", err)
 	}
+
 	if got, _ := changedMessage.RuleID(1001); got != rule.ID {
 		t.Fatalf("message changed identity to %q", got)
 	}
@@ -236,6 +256,7 @@ func TestCodeCatalogRejectsNormalizedScopeDuplicates(t *testing.T) {
 			paddedScope: "Second.",
 		},
 	}, nil)
+
 	if !errors.Is(err, ErrInvalidCodeCatalogConfig) {
 		t.Fatalf("NewCodeCatalog() error=%v, want ErrInvalidCodeCatalogConfig", err)
 	}
@@ -248,6 +269,7 @@ func TestCloneOptionsRejectsUnsupportedValuesAndCycles(t *testing.T) {
 
 	cycle := map[string]any{}
 	cycle["self"] = cycle
+
 	if _, err := CloneOptions(cycle); !errors.Is(err, ErrInvalidOptions) {
 		t.Fatalf("CloneOptions(cycle) error=%v, want ErrInvalidOptions", err)
 	}

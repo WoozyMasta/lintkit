@@ -22,6 +22,7 @@ const (
 // CloneOptions validates and detaches a serialization-compatible options tree.
 func CloneOptions(value any) (any, error) {
 	budget := maxOptionsNodes
+
 	return cloneOptionsValue(value, 0, &budget)
 }
 
@@ -56,6 +57,7 @@ func cloneOptionsValue(value any, depth int, budget *int) (any, error) {
 		if !json.Valid([]byte(item)) {
 			return nil, fmt.Errorf("%w: malformed json.Number %q", ErrInvalidOptions, item)
 		}
+
 		if _, err := parseOptionsNumber(item); err != nil {
 			return nil, err
 		}
@@ -66,6 +68,7 @@ func cloneOptionsValue(value any, depth int, budget *int) (any, error) {
 		if item == nil {
 			return []any(nil), nil
 		}
+
 		if len(item) > *budget {
 			return nil, fmt.Errorf("%w: list exceeds limits", ErrInvalidOptions)
 		}
@@ -86,6 +89,7 @@ func cloneOptionsValue(value any, depth int, budget *int) (any, error) {
 		if item == nil {
 			return map[string]any(nil), nil
 		}
+
 		if len(item) > *budget {
 			return nil, fmt.Errorf("%w: object exceeds limits", ErrInvalidOptions)
 		}

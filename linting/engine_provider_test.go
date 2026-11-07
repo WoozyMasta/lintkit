@@ -48,6 +48,7 @@ func TestNewEngineComposesCatalogsAndRunner(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewEngine() error: %v", err)
 	}
+
 	if got := len(engine.Rules()); got != 3 {
 		t.Fatalf("registered rules=%d, want 3", got)
 	}
@@ -59,6 +60,7 @@ func TestNewEngineComposesCatalogsAndRunner(t *testing.T) {
 			snapshot.Modules[2].Description == "") {
 		t.Fatalf("registered modules=%+v", snapshot.Modules)
 	}
+
 	if snapshot.Modules[0].ID != "parser" || snapshot.Modules[0].Description != "Parser diagnostics." {
 		t.Fatalf("parser module metadata=%+v", snapshot.Modules[0])
 	}
@@ -86,6 +88,7 @@ func TestNewEngineRejectsDuplicateIdentityAtomically(t *testing.T) {
 	if !errors.Is(err, ErrDuplicateRuleCode) {
 		t.Fatalf("NewEngine() error=%v, want ErrDuplicateRuleCode", err)
 	}
+
 	if engine != nil {
 		t.Fatalf("failed construction returned engine with %d rules", len(engine.Rules()))
 	}
@@ -93,19 +96,23 @@ func TestNewEngineRejectsDuplicateIdentityAtomically(t *testing.T) {
 
 func TestNewEngineRejectsTypedNilAndClosesRegistrar(t *testing.T) {
 	var nilProvider *apiNilProvider
+
 	if engine, err := NewEngine(nilProvider); !errors.Is(err, lint.ErrNilRuleProvider) || engine != nil {
 		t.Fatalf("typed nil result engine=%v error=%v", engine, err)
 	}
 
 	var retained lint.Registrar
+
 	provider := lint.ProviderFunc(func(registrar lint.Registrar) error {
 		retained = registrar
+
 		return registrar.RegisterModule(lint.ModuleSpec{ID: "module"})
 	})
 
 	if _, err := NewEngine(provider); err != nil {
 		t.Fatalf("NewEngine() error: %v", err)
 	}
+
 	if err := retained.RegisterModule(lint.ModuleSpec{ID: "later"}); !errors.Is(err, ErrRegistrarClosed) {
 		t.Fatalf("retained registrar error=%v, want ErrRegistrarClosed", err)
 	}
@@ -113,6 +120,7 @@ func TestNewEngineRejectsTypedNilAndClosesRegistrar(t *testing.T) {
 
 func TestNewEngineRejectsTypedNilRunner(t *testing.T) {
 	var runner *apiPointerRunner
+
 	provider := lint.ProviderFunc(func(registrar lint.Registrar) error {
 		return registrar.RegisterRunners(runner)
 	})
@@ -127,6 +135,7 @@ func TestNewEngineMergesModuleMetadataAndRejectsConflict(t *testing.T) {
 		if err := registrar.RegisterModule(lint.ModuleSpec{ID: "module", Name: "Module"}); err != nil {
 			return err
 		}
+
 		return registrar.RegisterDiagnostics(lint.RuleSpec{
 			ID: "module.rule-one", Module: "module", Message: "first",
 		})
@@ -136,6 +145,7 @@ func TestNewEngineMergesModuleMetadataAndRejectsConflict(t *testing.T) {
 		if err := registrar.RegisterModule(lint.ModuleSpec{ID: "module", Description: "Shared module."}); err != nil {
 			return err
 		}
+
 		return registrar.RegisterDiagnostics(lint.RuleSpec{
 			ID: "module.rule-two", Module: "module", Message: "second",
 		})
@@ -145,6 +155,7 @@ func TestNewEngineMergesModuleMetadataAndRejectsConflict(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewEngine() error: %v", err)
 	}
+
 	if got := engine.Snapshot().Modules[0]; got.Name != "Module" || got.Description != "Shared module." {
 		t.Fatalf("merged module=%+v", got)
 	}

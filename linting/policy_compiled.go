@@ -39,9 +39,11 @@ func (policy *compiledRunPolicy) PathEnabled(path string, isDir bool) bool {
 	if policy == nil {
 		return true
 	}
+
 	if policy.Enabled != nil && !*policy.Enabled {
 		return false
 	}
+
 	if policy.Include != nil && !policy.Include.Match(path, isDir) {
 		return false
 	}
@@ -54,6 +56,7 @@ func compileRunPolicy(policy *RunPolicy, registered []lint.RuleSpec) (*compiledR
 	if policy == nil {
 		policy = &RunPolicy{}
 	}
+
 	compiled := &compiledRunPolicy{
 		Enabled: cloneBoolPtr(policy.Enabled),
 		Include: policy.Include,
@@ -66,8 +69,12 @@ func compileRunPolicy(policy *RunPolicy, registered []lint.RuleSpec) (*compiledR
 		if err != nil {
 			return nil, fmt.Errorf("entries[%d]: %w", i, err)
 		}
+
 		if entry.Settings.Severity != "" && !isSupportedSeverity(entry.Settings.Severity) {
-			return nil, fmt.Errorf("entries[%d]: %w: invalid severity %q", i, ErrInvalidRunPolicy, entry.Settings.Severity)
+			return nil, fmt.Errorf(
+				"entries[%d]: %w: invalid severity %q",
+				i, ErrInvalidRunPolicy, entry.Settings.Severity,
+			)
 		}
 
 		options, err := lint.CloneOptions(entry.Settings.Options)
@@ -79,6 +86,7 @@ func compileRunPolicy(policy *RunPolicy, registered []lint.RuleSpec) (*compiledR
 		if selector.kind != selectorKindAll && stats.Count == 0 && !policy.SoftUnknownSelectors {
 			return nil, fmt.Errorf("entries[%d]: %w: unknown selector %q", i, ErrUnknownRuleSelector, selector.raw)
 		}
+
 		if selector.kind == selectorKindCode && stats.Count > 1 {
 			return nil, fmt.Errorf("entries[%d]: %w: ambiguous selector %q", i, ErrAmbiguousRuleSelector, selector.raw)
 		}
@@ -90,7 +98,9 @@ func compileRunPolicy(policy *RunPolicy, registered []lint.RuleSpec) (*compiledR
 		settings := entry.Settings
 		settings.Enabled = cloneBoolPtr(settings.Enabled)
 		settings.Options = options
+
 		var severityOverride *lint.Severity
+
 		if settings.Severity != "" {
 			severity := settings.Severity
 			severityOverride = &severity
@@ -103,12 +113,14 @@ func compileRunPolicy(policy *RunPolicy, registered []lint.RuleSpec) (*compiledR
 			Settings:         settings,
 			SeverityOverride: severityOverride,
 		})
+
 		if entry.Matcher != nil {
 			compiled.HasMatchers = true
 		}
 
 		compiled.indexSelector(entryIndex, selector)
 	}
+
 	compiled.Diagnostics = collectPolicyServiceDiagnostics(policy, registered)
 
 	return compiled, nil
@@ -124,12 +136,14 @@ func (policy *compiledRunPolicy) indexSelector(index int, selector parsedRuleSel
 		if policy.ByModule == nil {
 			policy.ByModule = make(map[string][]int)
 		}
+
 		policy.ByModule[selector.module] = append(policy.ByModule[selector.module], index)
 
 	case selectorKindScope:
 		if policy.ByScope == nil {
 			policy.ByScope = make(map[string][]int)
 		}
+
 		key := selector.module + "." + selector.scope
 		policy.ByScope[key] = append(policy.ByScope[key], index)
 
@@ -137,12 +151,14 @@ func (policy *compiledRunPolicy) indexSelector(index int, selector parsedRuleSel
 		if policy.ByCode == nil {
 			policy.ByCode = make(map[string][]int)
 		}
+
 		policy.ByCode[selector.raw] = append(policy.ByCode[selector.raw], index)
 
 	case selectorKindRule:
 		if policy.ByRule == nil {
 			policy.ByRule = make(map[string][]int)
 		}
+
 		policy.ByRule[selector.ruleID] = append(policy.ByRule[selector.ruleID], index)
 	}
 }
@@ -163,6 +179,7 @@ func (policy *compiledRunPolicy) resolve(
 	if rule.DefaultEnabled != nil {
 		decision.Enabled = *rule.DefaultEnabled
 	}
+
 	if decision.DefaultSeverity == "" {
 		decision.DefaultSeverity = lint.SeverityWarning
 	}
@@ -170,8 +187,10 @@ func (policy *compiledRunPolicy) resolve(
 	if policy == nil {
 		return decision
 	}
+
 	if policy.Enabled != nil && !*policy.Enabled {
 		decision.Enabled = false
+
 		return decision
 	}
 
@@ -188,6 +207,7 @@ func (policy *compiledRunPolicy) resolve(
 	for {
 		selectedBucket := -1
 		selectedIndex := len(policy.Entries)
+
 		for bucketIndex, bucket := range buckets {
 			if positions[bucketIndex] >= len(bucket) {
 				continue
@@ -230,6 +250,7 @@ func (policy *compiledRunPolicy) resolve(
 					matcherCache[selectedIndex] = matched
 				}
 			}
+
 			if !matched {
 				continue
 			}
@@ -238,9 +259,11 @@ func (policy *compiledRunPolicy) resolve(
 		if entry.Settings.Enabled != nil {
 			decision.Enabled = *entry.Settings.Enabled
 		}
+
 		if entry.Settings.Severity != "" {
 			decision.SeverityOverride = entry.SeverityOverride
 		}
+
 		if entry.Settings.Options != nil {
 			decision.Options = entry.Settings.Options
 		}
@@ -256,5 +279,6 @@ func cloneBoolPtr(value *bool) *bool {
 	}
 
 	copied := *value
+
 	return &copied
 }

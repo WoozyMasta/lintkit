@@ -35,6 +35,7 @@ func RunCollector(
 	}
 
 	tempPath := tempFile.Name()
+
 	if !keepCollector {
 		defer func() {
 			_ = os.Remove(tempPath)
@@ -43,6 +44,7 @@ func RunCollector(
 
 	if _, err := tempFile.Write(source); err != nil {
 		_ = tempFile.Close()
+
 		return nil, fmt.Errorf("%w: write temporary collector: %w", errProviderCollection, err)
 	}
 
@@ -76,6 +78,7 @@ func normalizeOptions(options Options) (Options, error) {
 
 	options.WorkDir = absWorkDir
 	options.CollectorTempDir = strings.TrimSpace(options.CollectorTempDir)
+
 	if options.CollectorTempDir != "" {
 		resolvedCollectorTempDir := options.CollectorTempDir
 		if !filepath.IsAbs(resolvedCollectorTempDir) {
@@ -116,6 +119,7 @@ func normalizeOptions(options Options) (Options, error) {
 	}
 
 	options.Scopes = normalizeFilterTokens(options.Scopes)
+
 	return options, nil
 }
 
@@ -124,8 +128,11 @@ func runGoProgram(ctx context.Context, workDir string, sourcePath string) ([]byt
 	command := exec.CommandContext(ctx, "go", "run", sourcePath)
 	command.Dir = workDir
 
-	var stdout bytes.Buffer
-	var stderr bytes.Buffer
+	var (
+		stdout bytes.Buffer
+		stderr bytes.Buffer
+	)
+
 	command.Stdout = &stdout
 	command.Stderr = &stderr
 
@@ -154,6 +161,7 @@ func normalizeFilterTokens(values []string) []string {
 
 	seen := make(map[string]struct{}, len(values))
 	out := make([]string, 0, len(values))
+
 	for index := range values {
 		item := strings.TrimSpace(values[index])
 		if item == "" {
@@ -169,5 +177,6 @@ func normalizeFilterTokens(values []string) []string {
 	}
 
 	slices.Sort(out)
+
 	return out
 }

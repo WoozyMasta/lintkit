@@ -165,6 +165,7 @@ func collectExplicitSelectorEnum(
 // isSelectablePolicyRule excludes diagnostics absent from application engines.
 func isSelectablePolicyRule(rule lint.RuleSpec) bool {
 	serviceModuleID := linting.ServiceModuleSpec().ID
+
 	return rule.Module != serviceModuleID && !strings.HasPrefix(rule.ID, serviceModuleID+".")
 }
 
@@ -180,5 +181,6 @@ func sortedMapKeys(values map[string]struct{}) []string {
 	}
 
 	sort.Strings(keys)
+
 	return keys
 }

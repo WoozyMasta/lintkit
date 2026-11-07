@@ -91,18 +91,21 @@ func NoticeCodeSpec(
 // WithCodeEnabled returns spec copy with default enabled state override.
 func WithCodeEnabled(spec CodeSpec, enabled bool) CodeSpec {
 	spec.Enabled = boolPtr(enabled)
+
 	return spec
 }
 
 // WithCodeOptions returns spec copy with optional options payload.
 func WithCodeOptions(spec CodeSpec, options any) CodeSpec {
 	spec.Options = options
+
 	return spec
 }
 
 // WithCodeSeverity returns spec copy with explicit default severity.
 func WithCodeSeverity(spec CodeSpec, severity Severity) CodeSpec {
 	spec.Severity = severity
+
 	return spec
 }
 

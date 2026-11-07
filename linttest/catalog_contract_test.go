@@ -61,6 +61,7 @@ func TestValidateCatalogContractDefaultsSeverityToWarning(t *testing.T) {
 		Message:         "rule",
 		DefaultSeverity: lint.SeverityWarning,
 	}}
+
 	if err := ValidateCatalogContract(
 		"alpha", catalog, rules, func(lint.Code) string {
 			return "alpha.rule"

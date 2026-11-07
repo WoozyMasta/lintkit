@@ -32,6 +32,7 @@ func TestAppendServiceRules(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if len(output.Modules) <= len(input.Modules) {
 		t.Fatalf("len(output.Modules)=%d, want > %d", len(output.Modules), len(input.Modules))
 	}
@@ -52,9 +53,11 @@ func TestAppendServiceRulesRejectsForgedIdentityWithoutMutatingInput(t *testing.
 		}},
 	}
 	_, err := AppendServiceRules(input)
+
 	if !errors.Is(err, ErrReservedServiceIdentity) {
 		t.Fatalf("AppendServiceRules() error=%v, want ErrReservedServiceIdentity", err)
 	}
+
 	if len(input.Modules) != 0 || len(input.Rules) != 1 || input.Rules[0].Message != "forged" {
 		t.Fatalf("input snapshot mutated: %+v", input)
 	}
@@ -66,6 +69,7 @@ func TestAppendServiceRulesRejectsAllReservedIdentityConflicts(t *testing.T) {
 
 	canonicalModule := ServiceModuleSpec()
 	canonicalRule := ServiceRuleSpecs()[0]
+
 	for _, test := range []struct {
 		name     string
 		snapshot lint.RegistrySnapshot
@@ -108,9 +112,11 @@ func TestAppendServiceRulesRejectsAllReservedIdentityConflicts(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
+
 			beforeModules := append([]lint.ModuleSpec(nil), test.snapshot.Modules...)
 			beforeRules := append([]lint.RuleSpec(nil), test.snapshot.Rules...)
 			_, err := AppendServiceRules(test.snapshot)
+
 			if !errors.Is(err, ErrReservedServiceIdentity) {
 				t.Fatalf("AppendServiceRules() error=%v, want ErrReservedServiceIdentity", err)
 			}
@@ -173,6 +179,7 @@ func TestCollectPolicyServiceDiagnostics(t *testing.T) {
 		codePolicyDeprecatedSelector,
 		codePolicyShadowedEntry,
 	}
+
 	if len(got) != len(wantCodes) {
 		t.Fatalf("len(diagnostics)=%d, want %d: %+v", len(got), len(wantCodes), got)
 	}

@@ -35,6 +35,7 @@ func TestRegistryExportGoldenFiles(t *testing.T) {
 			t.Parallel()
 
 			expectedPath := filepath.Join("..", "testdata", test.fileName)
+
 			expected, err := os.ReadFile(expectedPath)
 			if err != nil {
 				t.Fatalf("ReadFile(%s) error: %v", expectedPath, err)
@@ -47,6 +48,7 @@ func TestRegistryExportGoldenFiles(t *testing.T) {
 
 			gotText := normalizeLineEndings(string(got))
 			expectedText := normalizeLineEndings(string(expected))
+
 			if gotText != expectedText {
 				t.Fatalf(
 					"export mismatch for %s\n--- got ---\n%s\n--- expected ---\n%s",

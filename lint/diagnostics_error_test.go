@@ -28,12 +28,14 @@ func TestErrorFromDiagnosticsDefaultThreshold(t *testing.T) {
 		Severity: SeverityError,
 		Message:  "error",
 	})
+
 	err := ErrorFromDiagnostics(diagnostics, "")
 	if err == nil {
 		t.Fatal("ErrorFromDiagnostics(default threshold) error=nil, want non-nil")
 	}
 
 	var diagnosticsErr *DiagnosticsError
+
 	if !errors.As(err, &diagnosticsErr) {
 		t.Fatalf("error=%T, want *DiagnosticsError", err)
 	}
@@ -81,6 +83,7 @@ func TestErrorFromDiagnosticsWarningThreshold(t *testing.T) {
 	}
 
 	var diagnosticsErr *DiagnosticsError
+
 	if !errors.As(err, &diagnosticsErr) {
 		t.Fatalf("error=%T, want *DiagnosticsError", err)
 	}
@@ -130,6 +133,7 @@ func TestErrorFromDiagnosticsReturnsDetachedCopy(t *testing.T) {
 	}
 
 	var diagnosticsErr *DiagnosticsError
+
 	if !errors.As(err, &diagnosticsErr) {
 		t.Fatalf("error=%T, want *DiagnosticsError", err)
 	}

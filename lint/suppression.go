@@ -131,6 +131,7 @@ func (fn SuppressionDecisionFunc) DecideSuppression(
 	}
 
 	decision.Scope = NormalizeSuppressionScope(decision.Scope)
+
 	return decision
 }
 

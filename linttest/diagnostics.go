@@ -54,6 +54,7 @@ func ValidateDiagnosticsEqual(
 ) error {
 	gotSorted := SortedDiagnostics(got)
 	wantSorted := SortedDiagnostics(want)
+
 	if len(gotSorted) != len(wantSorted) {
 		return fmt.Errorf(
 			"diagnostics mismatch: len(got)=%d, len(want)=%d",

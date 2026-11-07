@@ -45,6 +45,7 @@ func collectPolicyServiceDiagnostics(policy *RunPolicy, registered []lint.RuleSp
 	}
 
 	out := make([]lint.Diagnostic, 0, 4)
+
 	for i, entry := range policy.Entries {
 		parsed, err := parseRuleSelector(entry.Selector)
 		if err != nil {
@@ -59,6 +60,7 @@ func collectPolicyServiceDiagnostics(policy *RunPolicy, registered []lint.RuleSp
 				Severity: lint.SeverityWarning,
 				Message:  fmt.Sprintf("unknown policy selector %q at entries[%d]", parsed.raw, i),
 			})
+
 			continue
 		}
 
@@ -129,6 +131,7 @@ func settingsCover(earlier RuleSettings, later RuleSettings) bool {
 // evaluatePolicySelector returns matched and deprecated rule stats for selector.
 func evaluatePolicySelector(selector parsedRuleSelector, registered []lint.RuleSpec) policySelectorStats {
 	stats := policySelectorStats{}
+
 	for _, rule := range registered {
 		if !selectorMatchesRule(selector, rule) {
 			continue

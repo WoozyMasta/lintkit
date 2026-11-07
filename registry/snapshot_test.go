@@ -74,10 +74,12 @@ func TestSnapshotFromProvidersMergesModuleDocumentationURL(t *testing.T) {
 			if err != nil {
 				t.Fatalf("SnapshotFromProviders() error: %v", err)
 			}
+
 			if len(snapshot.Modules) != 1 ||
 				snapshot.Modules[0].DocumentationURL != "https://example.com/module" {
 				t.Fatalf("Snapshot().Modules=%+v, want shared module URL", snapshot.Modules)
 			}
+
 			if len(snapshot.Rules) != 2 {
 				t.Fatalf("Snapshot().Rules=%+v, want both provider rules", snapshot.Rules)
 			}

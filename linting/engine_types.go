@@ -67,6 +67,7 @@ type runtimeRule struct {
 // MarshalYAML preserves nil and explicitly empty selection lists.
 func (options RunOptions) MarshalYAML() (any, error) {
 	var ruleIDs *[]string
+
 	if options.RuleIDs != nil {
 		ruleIDs = &options.RuleIDs
 	}

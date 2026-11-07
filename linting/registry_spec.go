@@ -18,6 +18,7 @@ func normalizeRuleSpec(spec lint.RuleSpec) (lint.RuleSpec, error) {
 	if err != nil {
 		return lint.RuleSpec{}, fmt.Errorf("%w: %w", ErrInvalidRuleSpec, err)
 	}
+
 	if out.Module == serviceRulesModuleID || isReservedServiceRule(out) {
 		return lint.RuleSpec{}, fmt.Errorf("%w: rule %q", ErrReservedServiceIdentity, out.ID)
 	}
@@ -32,6 +33,7 @@ func normalizeModuleSpec(spec lint.ModuleSpec) (lint.ModuleSpec, error) {
 	out.Name = trimASCIIOrSpace(out.Name)
 	out.Description = trimASCIIOrSpace(out.Description)
 	out.DocumentationURL = strings.TrimSpace(out.DocumentationURL)
+
 	if hasControlCharacters(out.DocumentationURL) {
 		return lint.ModuleSpec{}, fmt.Errorf(
 			"%w: documentation url has control characters",

@@ -25,10 +25,14 @@ func listDependencyPackages(ctx context.Context, workDir string) ([]listedPackag
 	command := exec.CommandContext(ctx, "go", "list", "-deps", "-json", "./...")
 	command.Dir = workDir
 
-	var stdout bytes.Buffer
-	var stderr bytes.Buffer
+	var (
+		stdout bytes.Buffer
+		stderr bytes.Buffer
+	)
+
 	command.Stdout = &stdout
 	command.Stderr = &stderr
+
 	if err := command.Run(); err != nil {
 		if contextErr := ctx.Err(); contextErr != nil {
 			// Preserve cancellation identity instead of returning a generic go list error.
@@ -45,8 +49,10 @@ func listDependencyPackages(ctx context.Context, workDir string) ([]listedPackag
 
 	decoder := json.NewDecoder(&stdout)
 	packages := make([]listedPackage, 0, 64)
+
 	for {
 		var item listedPackage
+
 		if err := decoder.Decode(&item); err != nil {
 			if err == io.EOF {
 				break
@@ -60,6 +66,7 @@ func listDependencyPackages(ctx context.Context, workDir string) ([]listedPackag
 		}
 
 		packages = append(packages, item)
+
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
@@ -79,6 +86,7 @@ func resolveExplicitPackagePaths(ctx context.Context, workDir string, values []s
 		packagePath := strings.TrimSpace(value)
 		if !isRelativePackagePath(packagePath) {
 			packages = append(packages, packagePath)
+
 			continue
 		}
 
@@ -86,6 +94,7 @@ func resolveExplicitPackagePaths(ctx context.Context, workDir string, values []s
 		if err != nil {
 			return nil, err
 		}
+
 		packages = append(packages, importPath)
 	}
 
@@ -103,10 +112,14 @@ func resolveRelativePackagePath(ctx context.Context, workDir string, packagePath
 	command := exec.CommandContext(ctx, "go", "list", "-f", "{{.ImportPath}}", pattern)
 	command.Dir = workDir
 
-	var stdout bytes.Buffer
-	var stderr bytes.Buffer
+	var (
+		stdout bytes.Buffer
+		stderr bytes.Buffer
+	)
+
 	command.Stdout = &stdout
 	command.Stderr = &stderr
+
 	if err := command.Run(); err != nil {
 		if contextErr := ctx.Err(); contextErr != nil {
 			return "", fmt.Errorf("resolve relative provider package %q: %w", packagePath, contextErr)
@@ -136,6 +149,7 @@ func resolveRelativePackagePath(ctx context.Context, workDir string, packagePath
 func detectProviderImportPaths(ctx context.Context, packages []listedPackage) ([]string, error) {
 	fileSet := token.NewFileSet()
 	imports := make([]string, 0, len(packages))
+
 	for packageIndex := range packages {
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -148,13 +162,16 @@ func detectProviderImportPaths(ctx context.Context, packages []listedPackage) ([
 		}
 
 		found := false
+
 		files := append(slices.Clone(item.GoFiles), item.CgoFiles...)
+
 		for fileIndex := range files {
 			if err := ctx.Err(); err != nil {
 				return nil, err
 			}
 
 			filePath := filepath.Join(item.Dir, files[fileIndex])
+
 			parsed, err := parser.ParseFile(
 				fileSet,
 				filePath,
@@ -164,8 +181,12 @@ func detectProviderImportPaths(ctx context.Context, packages []listedPackage) ([
 			if err != nil {
 				return nil, fmt.Errorf("parse provider candidate %q (%s): %w", item.ImportPath, filePath, err)
 			}
+
 			if parsed == nil {
-				return nil, fmt.Errorf("parse provider candidate %q (%s): parser returned no file", item.ImportPath, filePath)
+				return nil, fmt.Errorf(
+					"parse provider candidate %q (%s): parser returned no file",
+					item.ImportPath, filePath,
+				)
 			}
 
 			for _, declaration := range parsed.Decls {
@@ -176,6 +197,7 @@ func detectProviderImportPaths(ctx context.Context, packages []listedPackage) ([
 				function, ok := declaration.(*ast.FuncDecl)
 				if ok && isProviderFactory(function) {
 					found = true
+
 					break
 				}
 			}
@@ -207,6 +229,7 @@ func isProviderFactory(function *ast.FuncDecl) bool {
 		function.Type.TypeParams != nil {
 		return false
 	}
+
 	if fieldListItemCount(function.Type.Params) != 0 ||
 		fieldListItemCount(function.Type.Results) != 2 {
 		return false
@@ -222,9 +245,11 @@ func fieldListItemCount(list *ast.FieldList) int {
 	}
 
 	count := 0
+
 	for _, field := range list.List {
 		if len(field.Names) == 0 {
 			count++
+
 			continue
 		}
 
@@ -238,6 +263,7 @@ func fieldListItemCount(list *ast.FieldList) int {
 func ensureGoModuleInWorkDir(workDir string) error {
 	modulePath := filepath.Join(workDir, "go.mod")
 	info, err := os.Stat(modulePath)
+
 	if err != nil || info.IsDir() {
 		return fmt.Errorf("workdir has no go.mod: %q", workDir)
 	}
@@ -253,11 +279,13 @@ func normalizeModuleImportPaths(values []string) []string {
 
 	seen := make(map[string]struct{}, len(values))
 	out := make([]string, 0, len(values))
+
 	for _, value := range values {
 		item := strings.TrimSpace(value)
 		if item == "" {
 			continue
 		}
+
 		if _, exists := seen[item]; exists {
 			continue
 		}
@@ -267,5 +295,6 @@ func normalizeModuleImportPaths(values []string) []string {
 	}
 
 	slices.Sort(out)
+
 	return out
 }

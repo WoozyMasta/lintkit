@@ -119,6 +119,7 @@ func NewCodeCatalog(
 
 		byCode[copiedSpecs[index].Code] = rule
 		specByCode[copiedSpecs[index].Code] = copiedSpecs[index]
+
 		rules = append(rules, rule)
 	}
 
@@ -158,6 +159,7 @@ func (catalog CodeCatalog) ByCode(code Code) (CodeSpec, bool) {
 	}
 
 	spec, err := cloneOneCodeSpec(spec)
+
 	return spec, err == nil
 }
 
@@ -183,6 +185,7 @@ func (catalog CodeCatalog) Rule(code Code) (RuleSpec, bool) {
 	}
 
 	copySpec, err := CloneRuleSpec(spec)
+
 	return copySpec, err == nil
 }
 
@@ -228,5 +231,6 @@ func cloneBool(value *bool) *bool {
 	}
 
 	out := *value
+
 	return &out
 }

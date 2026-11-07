@@ -57,6 +57,7 @@ func (profile *Profile) Prepare(ctx context.Context, target lint.Target, options
 	if ctx == nil {
 		return nil, ErrNilContext
 	}
+
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -68,16 +69,20 @@ func (profile *Profile) Prepare(ctx context.Context, target lint.Target, options
 		options:     options,
 		pathEnabled: profile.policy.PathEnabled(target.Path, target.IsDir),
 	}
+
 	if profile.policy.HasMatchers {
 		plan.matcherResults = make(map[int]bool)
 	}
+
 	if options.RuleIDs == nil {
 		plan.rules = profile.engine.orderedRuntimeRules
+
 		return plan, nil
 	}
 
 	if len(options.RuleIDs) == 0 {
 		plan.selected = make(map[string]struct{})
+
 		return plan, nil
 	}
 
@@ -105,6 +110,7 @@ func (profile *Profile) Prepare(ctx context.Context, target lint.Target, options
 	}
 
 	slices.Sort(ids)
+
 	plan.rules = make([]runtimeRule, 0, len(ids))
 	for _, id := range ids {
 		if item, exists := profile.engine.runtimeByID[id]; exists {
@@ -121,6 +127,7 @@ func (plan *PreparedRun) Decision(ctx context.Context, ruleID string) (RuleDecis
 	if plan == nil {
 		return RuleDecision{}, ErrNilProfile
 	}
+
 	if plan.used {
 		return RuleDecision{}, ErrPreparedRunUsed
 	}
@@ -128,6 +135,7 @@ func (plan *PreparedRun) Decision(ctx context.Context, ruleID string) (RuleDecis
 	if plan.decisions == nil {
 		plan.decisions = make(map[string]RuleDecision)
 	}
+
 	decision, err := plan.resolveDecision(ctx, ruleID)
 	if err != nil {
 		return RuleDecision{}, err
@@ -141,14 +149,17 @@ func (plan *PreparedRun) Run(ctx context.Context, input RunInput) (RunResult, er
 	if plan == nil {
 		return RunResult{}, ErrNilProfile
 	}
+
 	if plan.used {
 		return RunResult{}, ErrPreparedRunUsed
 	}
 
 	plan.used = true
+
 	if ctx == nil {
 		return RunResult{}, ErrNilContext
 	}
+
 	if err := ctx.Err(); err != nil {
 		return RunResult{}, err
 	}
@@ -185,6 +196,7 @@ func (plan *PreparedRun) Run(ctx context.Context, input RunInput) (RunResult, er
 			}
 
 			spec := plan.profile.engine.ruleByID[finding.RuleID]
+
 			decision, err := plan.resolveDecision(ctx, finding.RuleID)
 			if err != nil {
 				return RunResult{}, err
@@ -200,9 +212,12 @@ func (plan *PreparedRun) Run(ctx context.Context, input RunInput) (RunResult, er
 		}
 	}
 
-	var ruleContext *lint.RuleContext
-	var emitter *preparedEmitter
-	var emit lint.DiagnosticEmit
+	var (
+		ruleContext *lint.RuleContext
+		emitter     *preparedEmitter
+		emit        lint.DiagnosticEmit
+	)
+
 	for _, item := range plan.rules {
 		if err := ctx.Err(); err != nil {
 			return RunResult{}, err
@@ -246,6 +261,7 @@ func (plan *PreparedRun) Run(ctx context.Context, input RunInput) (RunResult, er
 		emitter.severityOverride = decision.SeverityOverride
 		emitter.err = nil
 		runErr := runRuleCheckSafely(ctx, item.Runner, ruleContext, emit)
+
 		if err := ctx.Err(); err != nil {
 			return RunResult{}, err
 		}
@@ -253,6 +269,7 @@ func (plan *PreparedRun) Run(ctx context.Context, input RunInput) (RunResult, er
 		if emitter.err != nil {
 			runErr = emitter.err
 		}
+
 		if runErr == nil {
 			continue
 		}
@@ -283,6 +300,7 @@ func (plan *PreparedRun) resolveDecision(ctx context.Context, ruleID string) (Ru
 	if ctx == nil {
 		return RuleDecision{}, ErrNilContext
 	}
+
 	if err := ctx.Err(); err != nil {
 		return RuleDecision{}, err
 	}
@@ -302,6 +320,7 @@ func (plan *PreparedRun) resolveDecision(ctx context.Context, ruleID string) (Ru
 	if spec == nil {
 		return RuleDecision{}, fmt.Errorf("%w: %q", ErrUnknownRuleID, id)
 	}
+
 	if plan.selected != nil {
 		if _, ok := plan.selected[id]; !ok {
 			return RuleDecision{}, fmt.Errorf("%w: %q was not selected", ErrUnknownRuleID, id)
@@ -314,9 +333,11 @@ func (plan *PreparedRun) resolveDecision(ctx context.Context, ruleID string) (Ru
 	if !plan.pathEnabled {
 		decision.Enabled = false
 	}
+
 	if !lint.SupportsNormalizedFileKind(spec.FileKinds, plan.target.Kind) {
 		decision.Enabled = false
 	}
+
 	if plan.decisions != nil {
 		plan.decisions[id] = decision
 	}
@@ -341,6 +362,7 @@ func detachRuleDecision(decision RuleDecision) (RuleDecision, error) {
 func (plan *PreparedRun) validateFinding(finding lint.Diagnostic) (lint.Diagnostic, error) {
 	finding = cloneFindingSlices(finding)
 	id := strings.TrimSpace(finding.RuleID)
+
 	if id == "" {
 		return lint.Diagnostic{}, fmt.Errorf("%w: rule id is empty", ErrInvalidDiagnosticIdentity)
 	}
@@ -349,6 +371,7 @@ func (plan *PreparedRun) validateFinding(finding lint.Diagnostic) (lint.Diagnost
 	if spec == nil {
 		return lint.Diagnostic{}, fmt.Errorf("%w: unknown rule %q", ErrInvalidDiagnosticIdentity, id)
 	}
+
 	if _, executable := plan.profile.engine.runners[id]; executable {
 		return lint.Diagnostic{}, fmt.Errorf("%w: %q is runner-backed", ErrInvalidDiagnosticIdentity, id)
 	}
@@ -370,12 +393,14 @@ func (plan *PreparedRun) validateFinding(finding lint.Diagnostic) (lint.Diagnost
 	if finding.Message == "" {
 		finding.Message = spec.Message
 	}
+
 	if finding.Message == "" {
 		return lint.Diagnostic{}, fmt.Errorf("%w: message is empty", ErrInvalidFinding)
 	}
 
 	finding.RuleID = id
 	finding.Code = spec.Code
+
 	return normalizeFindingLocation(finding, plan.target.Path)
 }
 
@@ -384,6 +409,7 @@ func validateDiagnosticShape(finding lint.Diagnostic) error {
 	if err := validatePosition(finding.Start); err != nil {
 		return err
 	}
+
 	if err := validatePosition(finding.End); err != nil {
 		return err
 	}
@@ -403,9 +429,11 @@ func validateDiagnosticShape(finding lint.Diagnostic) error {
 		if err := validatePosition(location.Start); err != nil {
 			return err
 		}
+
 		if err := validatePosition(location.End); err != nil {
 			return err
 		}
+
 		if rangePrecedes(location.Start, location.End) {
 			return fmt.Errorf("%w: related end precedes start", ErrInvalidFinding)
 		}
@@ -413,9 +441,11 @@ func validateDiagnosticShape(finding lint.Diagnostic) error {
 		if location.Path != "" && location.Start.File != "" && location.Start.File != location.Path {
 			return fmt.Errorf("%w: related start path mismatch", ErrInvalidFinding)
 		}
+
 		if location.Path != "" && location.End.File != "" && location.End.File != location.Path {
 			return fmt.Errorf("%w: related end path mismatch", ErrInvalidFinding)
 		}
+
 		if location.Path == "" && location.Start.File != "" && location.End.File != "" &&
 			location.Start.File != location.End.File {
 			return fmt.Errorf("%w: conflicting related paths", ErrInvalidFinding)
@@ -435,12 +465,15 @@ func normalizeFindingLocation(finding lint.Diagnostic, targetPath string) (lint.
 	if path == "" {
 		path = finding.Start.File
 	}
+
 	if path == "" {
 		path = finding.End.File
 	}
+
 	if path == "" {
 		path = targetPath
 	}
+
 	for _, posPath := range []string{finding.Start.File, finding.End.File} {
 		if posPath != "" && posPath != path {
 			return lint.Diagnostic{}, fmt.Errorf("%w: conflicting primary paths", ErrInvalidFinding)
@@ -451,12 +484,15 @@ func normalizeFindingLocation(finding lint.Diagnostic, targetPath string) (lint.
 	if hasPosition(finding.Start) {
 		finding.Start.File = path
 	}
+
 	if hasPosition(finding.End) {
 		finding.End.File = path
 	}
+
 	if isZeroPosition(finding.End) {
 		finding.End = finding.Start
 	}
+
 	normalizeRelatedLocations(finding.RelatedLocations, path)
 
 	return finding, nil
@@ -472,6 +508,7 @@ func rangePrecedes(start, end lint.Position) bool {
 		if end.Line != start.Line {
 			return end.Line < start.Line
 		}
+
 		if start.Column > 0 && end.Column > 0 {
 			return end.Column < start.Column
 		}
@@ -514,18 +551,23 @@ func normalizeRelatedLocations(locations []lint.RelatedLocation, targetPath stri
 		if location.Path == "" {
 			location.Path = location.Start.File
 		}
+
 		if location.Path == "" {
 			location.Path = location.End.File
 		}
+
 		if location.Path == "" {
 			location.Path = targetPath
 		}
+
 		if hasPosition(location.Start) && location.Start.File == "" {
 			location.Start.File = location.Path
 		}
+
 		if hasPosition(location.End) && location.End.File == "" {
 			location.End.File = location.Path
 		}
+
 		if isZeroPosition(location.End) {
 			location.End = location.Start
 		}
@@ -536,8 +578,10 @@ func normalizeRelatedLocations(locations []lint.RelatedLocation, targetPath stri
 func applyFindingSeverity(finding lint.Diagnostic, spec lint.RuleSpec, override *lint.Severity) lint.Diagnostic {
 	if override != nil {
 		finding.Severity = *override
+
 		return finding
 	}
+
 	if finding.Severity != "" {
 		return finding
 	}
@@ -556,6 +600,7 @@ func (plan *PreparedRun) appendFinding(result *RunResult, finding lint.Diagnosti
 	decision := suppressionDecision(plan.options.Suppressions, finding)
 	if decision.Suppressed {
 		result.Suppressed = append(result.Suppressed, newSuppressionHit(finding, decision))
+
 		return
 	}
 
@@ -567,8 +612,10 @@ func (emitter *preparedEmitter) emit(finding lint.Diagnostic) {
 	if emitter.err != nil {
 		return
 	}
+
 	if err := emitter.ctx.Err(); err != nil {
 		emitter.err = err
+
 		return
 	}
 
@@ -577,6 +624,7 @@ func (emitter *preparedEmitter) emit(finding lint.Diagnostic) {
 			"%w: runner %q emitted rule %q",
 			ErrInvalidDiagnosticIdentity, emitter.spec.ID, finding.RuleID,
 		)
+
 		return
 	}
 
@@ -585,11 +633,13 @@ func (emitter *preparedEmitter) emit(finding lint.Diagnostic) {
 			"%w: runner %q emitted code %q",
 			ErrInvalidDiagnosticIdentity, emitter.spec.ID, finding.Code,
 		)
+
 		return
 	}
 
 	finding.RuleID = emitter.spec.ID
 	finding.Code = emitter.spec.Code
+
 	if finding.Message == "" {
 		finding.Message = emitter.spec.Message
 	}
@@ -597,6 +647,7 @@ func (emitter *preparedEmitter) emit(finding lint.Diagnostic) {
 	finding, err := emitter.plan.validateRunnerFinding(finding)
 	if err != nil {
 		emitter.err = err
+
 		return
 	}
 

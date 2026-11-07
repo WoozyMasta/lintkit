@@ -122,6 +122,7 @@ func TestRunResultShouldFailValidation(t *testing.T) {
 
 	result := RunResult{}
 	_, err := result.ShouldFail(lint.Severity("fatal"), true)
+
 	if !errors.Is(err, ErrInvalidFailSeverity) {
 		t.Fatalf("ShouldFail() error=%v, want ErrInvalidFailSeverity", err)
 	}

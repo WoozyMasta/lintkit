@@ -10,6 +10,7 @@ func TestSuppressionSetFunc(t *testing.T) {
 	t.Parallel()
 
 	var nilFn SuppressionSetFunc
+
 	if nilFn.DecideSuppression("rule", "path", Position{}, Position{}).Suppressed {
 		t.Fatal("nil SuppressionSetFunc.DecideSuppression().Suppressed=true, want false")
 	}
@@ -22,6 +23,7 @@ func TestSuppressionSetFunc(t *testing.T) {
 		end Position,
 	) bool {
 		called = true
+
 		return ruleID == "module_alpha.R001" &&
 			path == "workspace/main/source.cfg" &&
 			start.Line == 10 &&
@@ -33,6 +35,7 @@ func TestSuppressionSetFunc(t *testing.T) {
 		Position{Line: 10},
 		Position{Line: 10},
 	)
+
 	if !called {
 		t.Fatal("SuppressionSetFunc callback was not called")
 	}
@@ -50,7 +53,9 @@ func TestSuppressionDecisionFunc(t *testing.T) {
 	t.Parallel()
 
 	var nilFn SuppressionDecisionFunc
+
 	decision := nilFn.DecideSuppression("rule", "path", Position{}, Position{})
+
 	if decision.Suppressed {
 		t.Fatal("nil SuppressionDecisionFunc.DecideSuppression().Suppressed=true, want false")
 	}

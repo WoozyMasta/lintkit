@@ -20,6 +20,7 @@ func CollectSnapshot(ctx context.Context, options Options) (lint.RegistrySnapsho
 	if ctx == nil {
 		return lint.RegistrySnapshot{}, fmt.Errorf("%w: nil context", errProviderCollection)
 	}
+
 	if err := ctx.Err(); err != nil {
 		return lint.RegistrySnapshot{}, err
 	}
@@ -47,12 +48,14 @@ func CollectSnapshot(ctx context.Context, options Options) (lint.RegistrySnapsho
 	}
 
 	var snapshot lint.RegistrySnapshot
+
 	if err := json.Unmarshal(payload, &snapshot); err != nil {
 		return lint.RegistrySnapshot{}, fmt.Errorf(
 			"decode collected snapshot: %w",
 			err,
 		)
 	}
+
 	if err := ctx.Err(); err != nil {
 		return lint.RegistrySnapshot{}, err
 	}
@@ -90,6 +93,7 @@ func resolvePackages(ctx context.Context, workDir string, modules []string) ([]s
 
 	packages = append(packages, discovered...)
 	packages = normalizeModuleImportPaths(packages)
+
 	if len(packages) == 0 {
 		return nil, ErrNoProviderPackages
 	}

@@ -22,6 +22,7 @@ func (engine *Engine) Compile(policy RunPolicy) (*Profile, error) {
 	if engine == nil {
 		return nil, ErrNilEngine
 	}
+
 	engine.finalizeRuntimeRunners()
 
 	compiled, err := compileRunPolicy(&policy, engine.Rules())
@@ -43,7 +44,9 @@ func (engine *Engine) CompileConfig(
 	compiler PatternMatcherCompiler,
 ) (*Profile, error) {
 	merged := base
+
 	var err error
+
 	for i, overlay := range overlays {
 		merged, err = MergeRunPolicyConfig(merged, overlay)
 		if err != nil {
@@ -102,5 +105,6 @@ func cloneSeverityPtr(value *lint.Severity) *lint.Severity {
 	}
 
 	copied := *value
+
 	return &copied
 }

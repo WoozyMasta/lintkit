@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-// Copyright (c) 2026 WoozyMasta
-// Source: github.com/woozymasta/lintkit
+// SPDX-FileCopyrightText: 2026 WoozyMasta
+// Source: https://github.com/woozymasta/lintkit
 
 package main
 
@@ -20,8 +20,11 @@ func TestRunDocFromStdinToStdout(t *testing.T) {
 	t.Parallel()
 
 	input := testSnapshotJSON(t)
-	var stdout bytes.Buffer
-	var stderr bytes.Buffer
+
+	var (
+		stdout bytes.Buffer
+		stderr bytes.Buffer
+	)
 
 	exitCode := runWithIO(
 		[]string{"doc", "-", "-"},
@@ -60,8 +63,11 @@ func TestRunDocTableTemplate(t *testing.T) {
 	t.Parallel()
 
 	input := testSnapshotJSON(t)
-	var stdout bytes.Buffer
-	var stderr bytes.Buffer
+
+	var (
+		stdout bytes.Buffer
+		stderr bytes.Buffer
+	)
 
 	exitCode := runWithIO(
 		[]string{"doc", "-", "-", "--template", "table"},
@@ -88,8 +94,11 @@ func TestRunDocHTMLTemplate(t *testing.T) {
 	t.Parallel()
 
 	input := testSnapshotJSON(t)
-	var stdout bytes.Buffer
-	var stderr bytes.Buffer
+
+	var (
+		stdout bytes.Buffer
+		stderr bytes.Buffer
+	)
 
 	exitCode := runWithIO(
 		[]string{"doc", "-", "-", "--template", "html"},
@@ -127,12 +136,14 @@ func TestRunDocHTMLTemplateRichDescription(t *testing.T) {
 	})
 
 	var stdout bytes.Buffer
+
 	exitCode := runWithIO(
 		[]string{"doc", "-", "-", "--template", "html"},
 		bytes.NewReader(input),
 		&stdout,
 		bytes.NewBuffer(nil),
 	)
+
 	if exitCode != 0 {
 		t.Fatalf("runWithIO(doc html rich) exit=%d", exitCode)
 	}
@@ -152,6 +163,7 @@ func TestRunDocWithJSONExample(t *testing.T) {
 	t.Parallel()
 
 	input := testSnapshotJSON(t)
+
 	var stdout bytes.Buffer
 
 	exitCode := runWithIO(
@@ -179,6 +191,7 @@ func TestRunDocWithYAMLExample(t *testing.T) {
 	t.Parallel()
 
 	input := testSnapshotJSON(t)
+
 	var stdout bytes.Buffer
 
 	exitCode := runWithIO(
@@ -211,6 +224,7 @@ func TestRunDocCustomTemplate(t *testing.T) {
 
 	dir := t.TempDir()
 	templatePath := filepath.Join(dir, "custom.gotmpl")
+
 	if err := os.WriteFile(
 		templatePath,
 		[]byte("{{ len .Rules }} rules\n"),
@@ -220,8 +234,11 @@ func TestRunDocCustomTemplate(t *testing.T) {
 	}
 
 	input := testSnapshotJSON(t)
-	var stdout bytes.Buffer
-	var stderr bytes.Buffer
+
+	var (
+		stdout bytes.Buffer
+		stderr bytes.Buffer
+	)
 
 	exitCode := runWithIO(
 		[]string{"doc", "-", "-", "--template-file", templatePath},
@@ -243,6 +260,7 @@ func TestRunDocTOCAlways(t *testing.T) {
 	t.Parallel()
 
 	input := testSnapshotJSONTwoModules(t)
+
 	var stdout bytes.Buffer
 
 	exitCode := runWithIO(
@@ -290,8 +308,10 @@ func TestRunDocAnchorWarnings(t *testing.T) {
 		},
 	})
 
-	var stdout bytes.Buffer
-	var stderr bytes.Buffer
+	var (
+		stdout bytes.Buffer
+		stderr bytes.Buffer
+	)
 
 	exitCode := runWithIO(
 		[]string{"doc", "-", "-"},
@@ -346,12 +366,14 @@ func TestRunDocModuleMetadata(t *testing.T) {
 	}
 
 	var stdout bytes.Buffer
+
 	exitCode := runWithIO(
 		[]string{"doc", "-", "-"},
 		bytes.NewReader(input),
 		&stdout,
 		bytes.NewBuffer(nil),
 	)
+
 	if exitCode != 0 {
 		t.Fatalf("runWithIO(doc) exit=%d", exitCode)
 	}
@@ -368,9 +390,11 @@ func TestRunDocModuleMetadata(t *testing.T) {
 	if !strings.Contains(text, "> Rules for module_alpha parser.") {
 		t.Fatalf("missing module description: %q", text)
 	}
+
 	if !strings.Contains(text, "Documentation: `https://example.test/module`") {
 		t.Fatalf("missing module documentation URL: %q", text)
 	}
+
 	if !strings.Contains(text, "language.trailing-comma") ||
 		!strings.Contains(text, "Trailing commas") {
 		t.Fatalf("missing rule references: %q", text)
@@ -402,6 +426,7 @@ func TestRunDocWrap(t *testing.T) {
 			DefaultSeverity: lint.SeverityWarning,
 		},
 	})
+
 	var stdout bytes.Buffer
 
 	exitCode := runWithIO(
@@ -427,6 +452,7 @@ func TestRunDocWriteAndCheck(t *testing.T) {
 	dir := t.TempDir()
 	inputPath := filepath.Join(dir, "snapshot.json")
 	outputPath := filepath.Join(dir, "docs", "rules.md")
+
 	if err := os.WriteFile(inputPath, testSnapshotJSON(t), 0o600); err != nil {
 		t.Fatalf("write input snapshot: %v", err)
 	}

@@ -52,11 +52,13 @@ func NormalizeFileKinds(kinds []FileKind) []FileKind {
 		}
 
 		slices.Sort(out)
+
 		return out
 	}
 
 	seen := make(map[FileKind]struct{}, len(kinds))
 	out := make([]FileKind, 0, len(kinds))
+
 	for index := range kinds {
 		normalized := NormalizeFileKind(kinds[index])
 		if normalized == "" {
@@ -72,6 +74,7 @@ func NormalizeFileKinds(kinds []FileKind) []FileKind {
 	}
 
 	slices.Sort(out)
+
 	return out
 }
 
@@ -82,6 +85,7 @@ func SupportsFileKind(supported []FileKind, target FileKind) bool {
 	}
 
 	normalizedTarget := NormalizeFileKind(target)
+
 	return SupportsNormalizedFileKind(supported, normalizedTarget)
 }
 

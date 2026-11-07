@@ -24,11 +24,13 @@ func TestEngineCompileUsesOneOrderedPolicy(t *testing.T) {
 		DefaultSeverity:  lint.SeverityWarning,
 		DefaultOptions:   map[string]any{"base": true},
 	}
+
 	if err := engine.registerRunners(testRunner{spec: spec}); err != nil {
 		t.Fatal(err)
 	}
 
 	options := map[string]any{"first": "value"}
+
 	profile, err := engine.Compile(RunPolicy{Entries: []PolicyRuleEntry{
 		{
 			Selector: "*",
@@ -45,15 +47,19 @@ func TestEngineCompileUsesOneOrderedPolicy(t *testing.T) {
 
 	options["first"] = "mutated"
 	decision := profile.policy.resolve(spec, "file.cfg", false, nil)
+
 	if decision.Enabled {
 		t.Fatal("decision.Enabled=true, want false")
 	}
+
 	if decision.SeverityOverride == nil || *decision.SeverityOverride != lint.SeverityError {
 		t.Fatalf("SeverityOverride=%v", decision.SeverityOverride)
 	}
+
 	if decision.DefaultSeverity != lint.SeverityWarning {
 		t.Fatalf("DefaultSeverity=%q", decision.DefaultSeverity)
 	}
+
 	if decision.Options.(map[string]any)["first"] != "value" {
 		t.Fatalf("Options=%v", decision.Options)
 	}
@@ -82,16 +88,19 @@ func TestEngineCompileStrictAndSoftUnknownSelectors(t *testing.T) {
 	}
 
 	unknown.SoftUnknownSelectors = true
+
 	profile, err := engine.Compile(unknown)
 	if err != nil {
 		t.Fatalf("Compile(soft) error: %v", err)
 	}
+
 	if got := profile.Diagnostics(); len(got) != 1 || got[0].Code != codePolicyUnknownSelector {
 		t.Fatalf("Diagnostics()=%v", got)
 	}
 
 	got := profile.Diagnostics()
 	got[0].Message = "mutated"
+
 	if profile.Diagnostics()[0].Message == "mutated" {
 		t.Fatal("Diagnostics() returned shared slice")
 	}
@@ -150,6 +159,7 @@ func TestCompileConfigOverlayCanRestoreStrictMode(t *testing.T) {
 		SoftUnknownSelectors: BoolPtr(false),
 		Rules:                []RunPolicyRuleConfig{{Rule: "module_alpha.missing"}},
 	}
+
 	if _, err := engine.CompileConfig(
 		base, []RunPolicyConfig{overlay}, nil,
 	); !errors.Is(err, ErrUnknownRuleSelector) {
@@ -160,6 +170,7 @@ func TestCompileConfigOverlayCanRestoreStrictMode(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if merged.SoftUnknownSelectors == nil || *merged.SoftUnknownSelectors {
 		t.Fatalf("SoftUnknownSelectors=%v, want false", merged.SoftUnknownSelectors)
 	}
@@ -176,6 +187,7 @@ func TestOrderedPolicyDecisionIsFieldWiseAndSelectorOrderWins(t *testing.T) {
 		Code:             "ALPHA2001",
 		DefaultSeverity:  lint.SeverityWarning,
 	}
+
 	if err := engine.registerRunners(testRunner{spec: spec}); err != nil {
 		t.Fatal(err)
 	}
@@ -209,6 +221,7 @@ func TestOrderedPolicyDecisionIsFieldWiseAndSelectorOrderWins(t *testing.T) {
 			Settings: RuleSettings{Severity: lint.SeverityNotice},
 		},
 	}}
+
 	profile, err := engine.Compile(policy)
 	if err != nil {
 		t.Fatal(err)
@@ -225,12 +238,15 @@ func TestOrderedPolicyDecisionIsFieldWiseAndSelectorOrderWins(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if !decision.Enabled {
 		t.Fatal("later exact selector did not re-enable the rule")
 	}
+
 	if decision.SeverityOverride == nil || *decision.SeverityOverride != lint.SeverityNotice {
 		t.Fatalf("SeverityOverride=%v", decision.SeverityOverride)
 	}
+
 	if !reflect.DeepEqual(decision.Options, map[string]any{"scope": true}) {
 		t.Fatalf("Options=%v", decision.Options)
 	}

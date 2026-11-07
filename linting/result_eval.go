@@ -56,6 +56,7 @@ func (result RunResult) Summary() DiagnosticSummary {
 	}
 
 	summary.TotalCount = len(result.Diagnostics)
+
 	return summary
 }
 

@@ -21,7 +21,9 @@ func templateHTMLRichText(value string) string {
 	}
 
 	lines := strings.Split(text, "\n")
+
 	var out strings.Builder
+
 	inList := false
 	paragraphLines := make([]string, 0, 2)
 
@@ -32,6 +34,7 @@ func templateHTMLRichText(value string) string {
 
 		content := strings.Join(paragraphLines, " ")
 		content = strings.Join(strings.Fields(content), " ")
+
 		if content != "" {
 			out.WriteString("<p>")
 			out.WriteString(renderInlineCodeHTML(content))
@@ -45,8 +48,10 @@ func templateHTMLRichText(value string) string {
 		line := strings.TrimSpace(lines[index])
 		if line == "" {
 			flushParagraph()
+
 			if inList {
 				out.WriteString("</ul>")
+
 				inList = false
 			}
 
@@ -56,8 +61,10 @@ func templateHTMLRichText(value string) string {
 		itemText, isListItem := parseSimpleListItem(line)
 		if isListItem {
 			flushParagraph()
+
 			if !inList {
 				out.WriteString("<ul>")
+
 				inList = true
 			}
 
@@ -65,11 +72,13 @@ func templateHTMLRichText(value string) string {
 			out.WriteString("<li>")
 			out.WriteString(renderInlineCodeHTML(itemText))
 			out.WriteString("</li>")
+
 			continue
 		}
 
 		if inList {
 			out.WriteString("</ul>")
+
 			inList = false
 		}
 
@@ -77,6 +86,7 @@ func templateHTMLRichText(value string) string {
 	}
 
 	flushParagraph()
+
 	if inList {
 		out.WriteString("</ul>")
 	}
@@ -121,9 +131,11 @@ func renderInlineCodeHTML(value string) string {
 	}
 
 	var out strings.Builder
+
 	for index := range parts {
 		if index%2 == 0 {
 			out.WriteString(html.EscapeString(parts[index]))
+
 			continue
 		}
 

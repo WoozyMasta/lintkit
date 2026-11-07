@@ -190,6 +190,7 @@ func normalizeScopeDescriptions(
 		if normalizedKey == "" {
 			return nil, fmt.Errorf("%w: empty scope description key", ErrInvalidCodeCatalogConfig)
 		}
+
 		if _, exists := out[normalizedKey]; exists {
 			return nil, fmt.Errorf("%w: duplicate normalized scope key %q", ErrInvalidCodeCatalogConfig, normalizedKey)
 		}
@@ -223,12 +224,15 @@ func cloneCodeSpecs(specs []CodeSpec) ([]CodeSpec, error) {
 func cloneOneCodeSpec(spec CodeSpec) (CodeSpec, error) {
 	out := spec
 	out.Enabled = cloneBool(spec.Enabled)
+
 	if len(spec.References) > 0 {
 		out.References = slices.Clone(spec.References)
 	}
+
 	if spec.FileKinds != nil {
 		out.FileKinds = append([]FileKind{}, spec.FileKinds...)
 	}
+
 	if spec.Options != nil {
 		options, err := CloneOptions(spec.Options)
 		if err != nil {
@@ -247,6 +251,7 @@ func codeSpecToRule(config CodeCatalogConfig, spec CodeSpec) (RuleSpec, error) {
 
 	name := strings.TrimSpace(spec.Name)
 	id := strings.TrimSpace(spec.ID)
+
 	if id == "" {
 		id = buildCatalogRuleID(config.Module, scope, name)
 	}
@@ -291,6 +296,7 @@ func buildCatalogRuleID(module string, scope string, name string) string {
 	if scope = strings.TrimSpace(scope); scope != "" {
 		parts = append(parts, scope)
 	}
+
 	if name = strings.TrimSpace(name); name != "" {
 		parts = append(parts, name)
 	}

@@ -57,6 +57,7 @@ func TestRunPolicyConfigBuildNormalizesRules(t *testing.T) {
 		Message:         "rule",
 		DefaultSeverity: lint.SeverityWarning,
 	}
+
 	compiled, err := compileRunPolicy(&policy, []lint.RuleSpec{spec})
 	if err != nil {
 		t.Fatalf("compileRunPolicy() error: %v", err)
@@ -120,6 +121,7 @@ func TestRunPolicyConfigBuildCompilesMatchers(t *testing.T) {
 
 	compiler := func(patterns []string) (PathMatcher, error) {
 		copied := append([]string(nil), patterns...)
+
 		return PathMatcherFunc(func(path string, _ bool) bool {
 			for index := range copied {
 				if strings.Contains(path, copied[index]) {

@@ -60,6 +60,7 @@ func Snapshot(
 
 	view := buildMarkdownView(snapshot, wrapWidth, tocMode)
 	view.DocumentTitle = strings.TrimSpace(options.DocumentTitle)
+
 	if view.DocumentTitle == "" {
 		view.DocumentTitle = defaultDocumentTitle
 	}
@@ -80,6 +81,7 @@ func Snapshot(
 	}
 
 	var output bytes.Buffer
+
 	if err := tmpl.Execute(&output, view); err != nil {
 		return nil, fmt.Errorf("execute markdown template: %w", err)
 	}
@@ -139,6 +141,7 @@ func buildMarkdownView(
 
 	moduleSpecs := make([]lint.ModuleSpec, len(ordered.Modules))
 	copy(moduleSpecs, ordered.Modules)
+
 	moduleByID := make(map[string]lint.ModuleSpec, len(moduleSpecs))
 	for index := range moduleSpecs {
 		moduleID := strings.TrimSpace(moduleSpecs[index].ID)
@@ -204,6 +207,7 @@ func buildMarkdownView(
 
 	normalizedTOCMode := normalizeTOCMode(tocMode)
 	showTOC := false
+
 	switch normalizedTOCMode {
 	case "always":
 		showTOC = len(modules) > 0
@@ -249,6 +253,7 @@ func SnapshotAnchorWarnings(
 		for scopeIndex := range module.Scopes {
 			scope := module.Scopes[scopeIndex]
 			scopeAnchor := markdownHeadingAnchor(scope.ID)
+
 			if htmlTemplate {
 				// HTML templates use explicit scope anchors instead of heading-derived IDs.
 				scopeAnchor = scope.Anchor
@@ -268,6 +273,7 @@ func SnapshotAnchorWarnings(
 	}
 
 	duplicateAnchors := make([]string, 0, 8)
+
 	for anchor := range anchors {
 		if len(anchors[anchor]) < 2 {
 			continue
@@ -282,6 +288,7 @@ func SnapshotAnchorWarnings(
 
 	// Map iteration is unordered; sorting keeps warning output deterministic.
 	slices.Sort(duplicateAnchors)
+
 	warnings := make([]string, 0, len(duplicateAnchors))
 	for anchorIndex := range duplicateAnchors {
 		anchor := duplicateAnchors[anchorIndex]
@@ -335,6 +342,7 @@ func sortRuleSpecs(specs []lint.RuleSpec) {
 
 		leftScope := normalizeScopeID(left.Scope)
 		rightScope := normalizeScopeID(right.Scope)
+
 		if leftScope != rightScope {
 			if leftScope < rightScope {
 				return -1
@@ -345,6 +353,7 @@ func sortRuleSpecs(specs []lint.RuleSpec) {
 
 		leftCode, leftCodeOK := lint.ParsePublicCode(left.Code)
 		rightCode, rightCodeOK := lint.ParsePublicCode(right.Code)
+
 		if leftCodeOK && rightCodeOK {
 			if leftCode != rightCode {
 				if leftCode < rightCode {
@@ -387,6 +396,7 @@ func normalizeScopeID(value string) string {
 func usesHTMLTemplate(name string, filePath string) bool {
 	if strings.TrimSpace(filePath) != "" {
 		extension := strings.ToLower(strings.TrimSpace(filepath.Ext(filePath)))
+
 		return extension == ".html" || extension == ".htm"
 	}
 
@@ -438,6 +448,7 @@ func markdownTOCList(modules []Module) string {
 		for _, scope := range module.Scopes {
 			scopeID := strings.TrimSpace(scope.ID)
 			scopeAnchor := markdownHeadingAnchor(scopeID)
+
 			if scopeID == "" || scopeAnchor == "" {
 				continue
 			}

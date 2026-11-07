@@ -26,9 +26,11 @@ func ExampleSnapshotFromProviders() {
 	snapshot, err := SnapshotFromProviders(provider)
 	if err != nil {
 		fmt.Println("error:", err)
+
 		return
 	}
 
 	fmt.Println(snapshot.Rules[0].ID)
+
 	// Output: example.rule
 }

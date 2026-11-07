@@ -47,6 +47,7 @@ func TestNumericOnlyPublicCodeSelectorPreservesText(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CodeSelector() error: %v", err)
 	}
+
 	if selector != "0007" {
 		t.Fatalf("CodeSelector()=%q, want original numeric token", selector)
 	}
@@ -78,6 +79,7 @@ func TestNumericOnlyPublicCodeSelectorPreservesText(t *testing.T) {
 	}
 
 	ctx := context.Background()
+
 	plan, err := profile.Prepare(ctx, lint.Target{Path: "input.cfg"}, RunOptions{})
 	if err != nil {
 		t.Fatalf("Prepare() error: %v", err)
@@ -122,6 +124,7 @@ func FuzzPolicySelector(f *testing.F) {
 		if err != nil {
 			t.Fatalf("parse normalized selector %q: %v", selector.raw, err)
 		}
+
 		if parsedAgain != selector {
 			t.Fatalf("parseRuleSelector(%q)=%+v, second parse=%+v", raw, selector, parsedAgain)
 		}

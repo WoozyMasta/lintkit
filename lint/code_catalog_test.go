@@ -160,6 +160,7 @@ func TestCodeCatalogByCodeAndCopy(t *testing.T) {
 
 	copySpecs[0].Message = "changed"
 	spec, ok = catalog.ByCode(2001)
+
 	if !ok {
 		t.Fatal("ByCode(2001) not found after copy update")
 	}
@@ -176,6 +177,7 @@ func TestCodeCatalogPropagatesReferences(t *testing.T) {
 		{ID: "  language.basics  ", Title: "  Language basics  "},
 		{URL: "  https://example.com/rule  "},
 	}
+
 	catalog, err := NewCodeCatalog(
 		CodeCatalogConfig{
 			Module:     "alpha",
@@ -204,19 +206,23 @@ func TestCodeCatalogPropagatesReferences(t *testing.T) {
 
 	inputReferences[0].ID = "mutated input"
 	raw, ok := catalog.ByCode(2001)
+
 	if !ok || raw.References[0].ID != "  language.basics  " {
 		t.Fatalf("ByCode() raw references=%+v, want copied declaration", raw.References)
 	}
+
 	raw.References[0].ID = "mutated ByCode output"
 
 	declarations := catalog.CodeSpecs()
 	if declarations[0].References[0].ID != "  language.basics  " {
 		t.Fatalf("CodeSpecs() references=%+v, want copied declaration", declarations[0].References)
 	}
+
 	declarations[0].References[0].ID = "mutated CodeSpecs output"
 
 	rules[0].References[0].ID = "mutated output"
 	again, ok := catalog.Rule(2001)
+
 	if !ok || again.References[0].ID != "language.basics" {
 		t.Fatalf("catalog references changed through caller data: %+v", again.References)
 	}
@@ -224,6 +230,7 @@ func TestCodeCatalogPropagatesReferences(t *testing.T) {
 	ruleSpecs := catalog.RuleSpecs()
 	ruleSpecs[0].References[0].ID = "mutated RuleSpecs output"
 	again, ok = catalog.Rule(2001)
+
 	if !ok || again.References[0].ID != "language.basics" {
 		t.Fatalf("catalog references changed through RuleSpecs(): %+v", again.References)
 	}
@@ -250,6 +257,7 @@ func TestCodeCatalogWithPrefixExportsPrefixedCodes(t *testing.T) {
 	if !ok {
 		t.Fatal("Rule(2001) not found")
 	}
+
 	if spec.Code != "RVCFG2001" {
 		t.Fatalf("RuleSpec().Code=%q, want RVCFG2001", spec.Code)
 	}
@@ -291,6 +299,7 @@ func TestCodeCatalogModuleSpec(t *testing.T) {
 			module.Description,
 		)
 	}
+
 	if module.DocumentationURL != "https://example.com/module" {
 		t.Fatalf("ModuleSpec().DocumentationURL=%q, want trimmed URL", module.DocumentationURL)
 	}
@@ -356,12 +365,15 @@ func TestCodeCatalogPublicCodeOverridesAndDefaultFileKinds(t *testing.T) {
 
 	first, _ := catalog.Rule(1001)
 	second, _ := catalog.Rule(1002)
+
 	if first.Code != "A1001" || len(first.FileKinds) != 1 || first.FileKinds[0] != "source.cfg" {
 		t.Fatalf("first rule=%+v", first)
 	}
+
 	if second.Code != "B1001" || len(second.FileKinds) != 0 {
 		t.Fatalf("second rule=%+v", second)
 	}
+
 	if code, err := catalog.PublicCode(9999); !errors.Is(err, ErrUnknownCodeCatalogCode) || code != "" {
 		t.Fatalf("PublicCode(unknown)=%q, %v", code, err)
 	}
@@ -387,6 +399,7 @@ func TestCodeCatalogRuleSpec(t *testing.T) {
 	enabled := false
 	spec.Enabled = &enabled
 	spec.Options = map[string]any{"mode": "strict"}
+
 	catalog, err := NewCodeCatalog(CodeCatalogConfig{
 		Module:     "alpha",
 		CodePrefix: "ALPHA",
@@ -402,6 +415,7 @@ func TestCodeCatalogRuleSpec(t *testing.T) {
 	if !ok {
 		t.Fatal("Rule(2020) not found")
 	}
+
 	if ruleSpec.ID != "alpha.parse.rule-2020" {
 		t.Fatalf("RuleSpec().ID=%q, want alpha.parse.rule-2020", ruleSpec.ID)
 	}
@@ -441,6 +455,7 @@ func TestCodeCatalogRuleSpecOverride(t *testing.T) {
 
 	spec := WarningCodeSpec(2021, "parse", "base-title", "base title")
 	spec.Description = "override description"
+
 	catalog, err := NewCodeCatalog(CodeCatalogConfig{
 		Module:     "alpha",
 		CodePrefix: "ALPHA",
@@ -456,6 +471,7 @@ func TestCodeCatalogRuleSpecOverride(t *testing.T) {
 	if !ok {
 		t.Fatal("Rule(2021) not found")
 	}
+
 	if ruleSpec.Description != "override description" {
 		t.Fatalf(
 			"RuleSpec().Description=%q, want override description",
@@ -487,6 +503,7 @@ func TestCodeCatalogRuleSpecs(t *testing.T) {
 	if specs[0].ID != "alpha.parse.unexpected-token" {
 		t.Fatalf("RuleSpecs()[0].ID=%q", specs[0].ID)
 	}
+
 	if specs[1].ID != "alpha.parse.autofix-inserted-semicolon" {
 		t.Fatalf("RuleSpecs()[1].ID=%q", specs[1].ID)
 	}

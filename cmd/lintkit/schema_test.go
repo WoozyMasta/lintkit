@@ -21,6 +21,7 @@ func TestRunSchemaDefaultSelectorAll(t *testing.T) {
 	t.Parallel()
 
 	input := testSnapshotJSONTwoModules(t)
+
 	var stdout bytes.Buffer
 
 	exitCode := runWithIO(
@@ -55,6 +56,7 @@ func TestRunSchemaSelectorNonePriority(t *testing.T) {
 	t.Parallel()
 
 	input := testSnapshotJSONTwoModules(t)
+
 	var stdout bytes.Buffer
 
 	exitCode := runWithIO(
@@ -77,6 +79,7 @@ func TestRunSchemaSelectorExplicitAllEquivalence(t *testing.T) {
 	t.Parallel()
 
 	input := testSnapshotJSONTwoModules(t)
+
 	var stdout bytes.Buffer
 
 	exitCode := runWithIO(
@@ -128,12 +131,14 @@ func TestRunSchemaOmitsServiceAndEmptyModuleSelectors(t *testing.T) {
 			},
 		}, linting.ServiceRuleSpecs()...),
 	}
+
 	input, err := json.Marshal(snapshot)
 	if err != nil {
 		t.Fatalf("marshal snapshot: %v", err)
 	}
 
 	var stdout bytes.Buffer
+
 	if exitCode := runWithIO(
 		[]string{"schema", "-", "-"}, bytes.NewReader(input), &stdout, bytes.NewBuffer(nil),
 	); exitCode != 0 {
@@ -195,6 +200,7 @@ func TestRunSchemaOmitsServiceAndEmptyModuleSelectors(t *testing.T) {
 	for _, selector := range enum {
 		entries = append(entries, linting.PolicyRuleEntry{Selector: selector})
 	}
+
 	if _, err := engine.Compile(linting.RunPolicy{Entries: entries}); err != nil {
 		t.Fatalf("Compile(all advertised selectors) error: %v", err)
 	}
@@ -208,17 +214,20 @@ func TestRunSchemaServiceOnlySnapshotAdvertisesNoServiceSelectors(t *testing.T) 
 		Modules: []lint.ModuleSpec{linting.ServiceModuleSpec()},
 		Rules:   linting.ServiceRuleSpecs(),
 	}
+
 	input, err := json.Marshal(snapshot)
 	if err != nil {
 		t.Fatalf("marshal snapshot: %v", err)
 	}
 
 	var stdout bytes.Buffer
+
 	if exitCode := runWithIO(
 		[]string{"schema", "-", "-"}, bytes.NewReader(input), &stdout, bytes.NewBuffer(nil),
 	); exitCode != 0 {
 		t.Fatalf("runWithIO(schema) exit=%d", exitCode)
 	}
+
 	if got := readSelectorEnumFromSchemaJSON(t, stdout.Bytes()); !reflect.DeepEqual(got, []string{"*"}) {
 		t.Fatalf("service-only selector enum=%v, want [*]", got)
 	}
@@ -227,6 +236,7 @@ func TestRunSchemaServiceOnlySnapshotAdvertisesNoServiceSelectors(t *testing.T) 
 	if err != nil {
 		t.Fatalf("NewEngine() error: %v", err)
 	}
+
 	if _, err := engine.Compile(linting.RunPolicy{
 		Entries: []linting.PolicyRuleEntry{{Selector: "*"}},
 	}); err != nil {
@@ -245,6 +255,7 @@ func readSelectorEnumFromSchemaJSON(t *testing.T, payload []byte) []string {
 
 	node := selectorSchemaNode(t, root)
 	raw, ok := node["enum"].([]any)
+
 	if !ok {
 		t.Fatalf("selector enum missing: %#v", node)
 	}
@@ -273,6 +284,7 @@ func hasSelectorEnumInSchemaJSON(t *testing.T, payload []byte) bool {
 
 	node := selectorSchemaNode(t, root)
 	_, ok := node["enum"]
+
 	return ok
 }
 
@@ -289,6 +301,7 @@ func selectorSchemaNode(t *testing.T, root map[string]any) map[string]any {
 
 		key := strings.TrimPrefix(ref, "#/$defs/")
 		rootNode, ok = defs[key].(map[string]any)
+
 		if !ok {
 			t.Fatalf("schema root ref target missing for %q", ref)
 		}
@@ -317,6 +330,7 @@ func selectorSchemaNode(t *testing.T, root map[string]any) map[string]any {
 
 		key := strings.TrimPrefix(ref, "#/$defs/")
 		items, ok = defs[key].(map[string]any)
+
 		if !ok {
 			t.Fatalf("schema ref target missing for %q", ref)
 		}

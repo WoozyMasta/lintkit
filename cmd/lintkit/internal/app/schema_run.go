@@ -108,6 +108,7 @@ func buildPolicySchemaRoot(
 ) (map[string]any, error) {
 	payload := append([]byte(nil), policySchemaBaseJSON...)
 	root := make(map[string]any)
+
 	if err := json.Unmarshal(payload, &root); err != nil {
 		return nil, fmt.Errorf("decode embedded schema map: %w", err)
 	}

@@ -68,5 +68,6 @@ func (runner *Runner) RunDoc(
 	}
 
 	_, _ = fmt.Fprintf(runner.Stderr, "written %s (%d bytes)\n", outputPath, len(rendered))
+
 	return nil
 }

@@ -26,10 +26,12 @@ func BuildCollectorProgram(packages []string, scopes []string) ([]byte, error) {
 	}
 
 	var output bytes.Buffer
+
 	parsedTemplate, err := template.New("provider_collector_program").Parse(collectorProgramTemplateText)
 	if err != nil {
 		return nil, fmt.Errorf("%w: parse template: %w", errProviderCollection, err)
 	}
+
 	if err := parsedTemplate.Execute(&output, data); err != nil {
 		return nil, fmt.Errorf("%w: execute template: %w", errProviderCollection, err)
 	}

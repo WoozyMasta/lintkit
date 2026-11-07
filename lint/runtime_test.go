@@ -17,6 +17,7 @@ func TestIndexByCode(t *testing.T) {
 	}) int {
 		return item.Code
 	})
+
 	if len(indexed[2]) != 2 || indexed[2][0].Name != "first" || indexed[2][1].Name != "second" {
 		t.Fatalf("index=%v", indexed)
 	}

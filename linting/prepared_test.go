@@ -22,23 +22,29 @@ func TestRunOptionsRuleIDsJSONYAMLNilAndEmpty(t *testing.T) {
 		for _, input := range []RunOptions{
 			{}, {RuleIDs: []string{}},
 		} {
-			var encoded []byte
-			var err error
+			var (
+				encoded []byte
+				err     error
+			)
+
 			if format == "json" {
 				encoded, err = json.Marshal(input)
 			} else {
 				encoded, err = yaml.Marshal(input)
 			}
+
 			if err != nil {
 				t.Fatal(err)
 			}
 
 			var output RunOptions
+
 			if format == "json" {
 				err = json.Unmarshal(encoded, &output)
 			} else {
 				err = yaml.Unmarshal(encoded, &output)
 			}
+
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -62,6 +68,7 @@ func TestPreparedRunAppliesMetadataFindingsDirectly(t *testing.T) {
 		Code:            "ALPHA1001",
 		DefaultSeverity: lint.SeverityWarning,
 	}
+
 	if err := engine.registerDiagnostics(spec); err != nil {
 		t.Fatal(err)
 	}
@@ -91,10 +98,12 @@ func TestPreparedRunAppliesMetadataFindingsDirectly(t *testing.T) {
 			Start:    lint.Position{Line: 2, Column: 3},
 		}},
 	}
+
 	result, err := plan.Run(context.Background(), input)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if len(result.Diagnostics) != 1 {
 		t.Fatalf("diagnostics=%d, want 1", len(result.Diagnostics))
 	}
@@ -116,11 +125,13 @@ func TestPreparedRunRejectsInvalidFindingsAtomically(t *testing.T) {
 		Message: "native",
 		Code:    "ALPHA1001",
 	}
+
 	if err := engine.registerDiagnostics(spec); err != nil {
 		t.Fatal(err)
 	}
 
 	profile := mustCompileTestProfile(t, engine)
+
 	plan, err := profile.Prepare(context.Background(), lint.Target{Path: "src/file.cfg"}, RunOptions{})
 	if err != nil {
 		t.Fatal(err)
@@ -142,6 +153,7 @@ func TestPreparedRunRejectsInvalidFindingsAtomically(t *testing.T) {
 func TestPreparedRunRejectsRunnerBackedFindingsAndBadRanges(t *testing.T) {
 	engine := newEngineForTest()
 	spec := lint.RuleSpec{ID: "module_alpha.runner", Module: "module_alpha", Message: "runner"}
+
 	if err := engine.registerRunners(testRunner{spec: spec}); err != nil {
 		t.Fatal(err)
 	}
@@ -155,6 +167,7 @@ func TestPreparedRunRejectsRunnerBackedFindingsAndBadRanges(t *testing.T) {
 	}
 
 	profile := mustCompileTestProfile(t, engine)
+
 	plan, err := profile.Prepare(
 		context.Background(), lint.Target{Path: "src/file.cfg"}, RunOptions{},
 	)
@@ -176,6 +189,7 @@ func TestPreparedRunRejectsRunnerBackedFindingsAndBadRanges(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	_, err = plan.Run(context.Background(), RunInput{
 		Findings: []lint.Diagnostic{{
 			RuleID:  "module_alpha.native",
@@ -192,11 +206,13 @@ func TestPreparedRunRejectsRunnerBackedFindingsAndBadRanges(t *testing.T) {
 func TestPreparedRunInfersRelatedPathAndRejectsReversedRelatedRange(t *testing.T) {
 	engine := newEngineForTest()
 	spec := lint.RuleSpec{ID: "module_alpha.native", Module: "module_alpha", Message: "native"}
+
 	if err := engine.registerDiagnostics(spec); err != nil {
 		t.Fatal(err)
 	}
 
 	profile := mustCompileTestProfile(t, engine)
+
 	plan, err := profile.Prepare(
 		context.Background(), lint.Target{Path: "primary.cfg"}, RunOptions{},
 	)
@@ -214,6 +230,7 @@ func TestPreparedRunInfersRelatedPathAndRejectsReversedRelatedRange(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if got := result.Diagnostics[0].RelatedLocations[0].Path; got != "secondary.cfg" {
 		t.Fatalf("related path=%q, want secondary.cfg", got)
 	}
@@ -239,6 +256,7 @@ func TestPreparedRunInfersRelatedPathAndRejectsReversedRelatedRange(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	_, err = plan.Run(context.Background(), RunInput{Findings: []lint.Diagnostic{{
 		RuleID: spec.ID, Message: "bad offsets",
 		Start: lint.Position{Line: 2, Offset: 20},
@@ -257,22 +275,27 @@ func TestPreparedRunOptionsAreDetachedAndValuesAreBorrowedReadOnly(t *testing.T)
 		Module:  "module_alpha",
 		Message: "runner",
 	}
+
 	if err := engine.registerRunners(testRunner{
 		spec: spec,
 		run: func(_ context.Context, run *lint.RuleContext, emit lint.DiagnosticEmit) error {
 			if run.Values["caller"] != "untouched" {
 				emit(lint.Diagnostic{Message: "values changed"})
+
 				return nil
 			}
 
 			options := run.Options.(map[string]any)
 			if options["limit"] != 7 {
 				emit(lint.Diagnostic{Message: "options changed"})
+
 				return nil
 			}
 
 			options["limit"] = 99
+
 			emit(lint.Diagnostic{Message: "ok"})
+
 			return nil
 		},
 	}); err != nil {
@@ -280,6 +303,7 @@ func TestPreparedRunOptionsAreDetachedAndValuesAreBorrowedReadOnly(t *testing.T)
 	}
 
 	policyOptions := map[string]any{"limit": 7}
+
 	profile, err := engine.Compile(RunPolicy{
 		Entries: []PolicyRuleEntry{{
 			Selector: spec.ID,
@@ -291,6 +315,7 @@ func TestPreparedRunOptionsAreDetachedAndValuesAreBorrowedReadOnly(t *testing.T)
 	}
 
 	policyOptions["limit"] = 100
+
 	for range 2 {
 		plan, err := profile.Prepare(
 			context.Background(), lint.Target{Path: "src/file.cfg"}, RunOptions{},
@@ -303,6 +328,7 @@ func TestPreparedRunOptionsAreDetachedAndValuesAreBorrowedReadOnly(t *testing.T)
 		if err != nil {
 			t.Fatal(err)
 		}
+
 		if len(result.Diagnostics) != 1 || result.Diagnostics[0].Message != "ok" {
 			t.Fatalf("diagnostics=%v", result.Diagnostics)
 		}
@@ -316,17 +342,20 @@ func TestPreparedRunOptionsAreDetachedAndValuesAreBorrowedReadOnly(t *testing.T)
 func TestPreparedRunSelectionNilEmptyAndValidation(t *testing.T) {
 	engine := newEngineForTest()
 	calls := []string{}
+
 	for _, id := range []string{"module_alpha.a", "module_alpha.b"} {
 		if err := engine.registerRunners(testRunner{
 			spec: lint.RuleSpec{ID: id, Module: "module_alpha", Message: id},
 			run: func(context.Context, *lint.RuleContext, lint.DiagnosticEmit) error {
 				calls = append(calls, id)
+
 				return nil
 			},
 		}); err != nil {
 			t.Fatal(err)
 		}
 	}
+
 	if err := engine.registerDiagnostics(lint.RuleSpec{
 		ID: "module_alpha.native", Module: "module_alpha", Message: "native",
 	}); err != nil {
@@ -335,12 +364,14 @@ func TestPreparedRunSelectionNilEmptyAndValidation(t *testing.T) {
 
 	profile := mustCompileTestProfile(t, engine)
 	target := lint.Target{Path: "src/file.cfg"}
+
 	plan, err := profile.Prepare(
 		context.Background(), target, RunOptions{RuleIDs: []string{"module_alpha.b", "module_alpha.a"}},
 	)
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	result, err := plan.Run(context.Background(), RunInput{
 		Findings: []lint.Diagnostic{{
 			RuleID:  "module_alpha.native",
@@ -354,9 +385,11 @@ func TestPreparedRunSelectionNilEmptyAndValidation(t *testing.T) {
 	if len(result.Diagnostics) != 0 {
 		t.Fatalf("subset selection retained unselected metadata finding: %+v", result.Diagnostics)
 	}
+
 	if !reflect.DeepEqual(calls, []string{"module_alpha.a", "module_alpha.b"}) {
 		t.Fatalf("calls=%v", calls)
 	}
+
 	if _, err := plan.Decision(context.Background(), "module_alpha.c"); !errors.Is(err, ErrPreparedRunUsed) {
 		t.Fatalf("Decision after Run() error=%v, want ErrPreparedRunUsed", err)
 	}
@@ -367,15 +400,18 @@ func TestPreparedRunSelectionNilEmptyAndValidation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if _, err := plan.Decision(context.Background(), "module_alpha.b"); !errors.Is(err, ErrUnknownRuleID) {
 		t.Fatalf("Decision for unselected rule error=%v, want ErrUnknownRuleID", err)
 	}
 
 	calls = nil
+
 	plan, err = profile.Prepare(context.Background(), target, RunOptions{RuleIDs: []string{}})
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	result, err = plan.Run(context.Background(), RunInput{
 		Findings: []lint.Diagnostic{{
 			RuleID:  "module_alpha.native",
@@ -389,6 +425,7 @@ func TestPreparedRunSelectionNilEmptyAndValidation(t *testing.T) {
 	if len(result.Diagnostics) != 0 {
 		t.Fatalf("empty selection retained metadata finding: %+v", result.Diagnostics)
 	}
+
 	if len(calls) != 0 {
 		t.Fatalf("empty selection invoked runners: %v", calls)
 	}
@@ -407,6 +444,7 @@ func TestPreparedRunSelectionNilEmptyAndValidation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if len(result.Diagnostics) != 1 || result.Diagnostics[0].RuleID != "module_alpha.native" {
 		t.Fatalf("selected metadata finding result=%+v", result.Diagnostics)
 	}
@@ -439,6 +477,7 @@ func TestPreparedRunSingleUseAndCancellation(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
+
 	if _, err := profile.Prepare(ctx, target, RunOptions{}); !errors.Is(err, context.Canceled) {
 		t.Fatalf("Prepare(canceled) error=%v", err)
 	}
@@ -447,9 +486,11 @@ func TestPreparedRunSingleUseAndCancellation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if _, err := plan.Run(context.Background(), RunInput{}); err != nil {
 		t.Fatal(err)
 	}
+
 	if _, err := plan.Run(context.Background(), RunInput{}); !errors.Is(err, ErrPreparedRunUsed) {
 		t.Fatalf("second Run() error=%v", err)
 	}
@@ -458,6 +499,7 @@ func TestPreparedRunSingleUseAndCancellation(t *testing.T) {
 func TestPreparedRunRuleErrorsUnwrapAndContinue(t *testing.T) {
 	engine := newEngineForTest()
 	wantErr := errors.New("runner failure")
+
 	if err := engine.registerRunners(testRunner{
 		spec: lint.RuleSpec{
 			ID:      "module_alpha.runner",
@@ -472,6 +514,7 @@ func TestPreparedRunRuleErrorsUnwrapAndContinue(t *testing.T) {
 	}
 
 	profile := mustCompileTestProfile(t, engine)
+
 	plan, err := profile.Prepare(
 		context.Background(), lint.Target{Path: "src/file.cfg"}, RunOptions{},
 	)
@@ -494,6 +537,7 @@ func TestPreparedRunRuleErrorsUnwrapAndContinue(t *testing.T) {
 func TestPreparedRunCancellationAndInvalidRunnerEmission(t *testing.T) {
 	engine := newEngineForTest()
 	ctx, cancel := context.WithCancel(context.Background())
+
 	if err := engine.registerRunners(
 		testRunner{
 			spec: lint.RuleSpec{
@@ -503,6 +547,7 @@ func TestPreparedRunCancellationAndInvalidRunnerEmission(t *testing.T) {
 			},
 			run: func(context.Context, *lint.RuleContext, lint.DiagnosticEmit) error {
 				cancel()
+
 				return errors.New("after cancel")
 			},
 		},
@@ -514,6 +559,7 @@ func TestPreparedRunCancellationAndInvalidRunnerEmission(t *testing.T) {
 			},
 			run: func(_ context.Context, _ *lint.RuleContext, emit lint.DiagnosticEmit) error {
 				emit(lint.Diagnostic{RuleID: "module_alpha.other", Message: "forged"})
+
 				return nil
 			},
 		},
@@ -522,6 +568,7 @@ func TestPreparedRunCancellationAndInvalidRunnerEmission(t *testing.T) {
 	}
 
 	profile := mustCompileTestProfile(t, engine)
+
 	plan, err := profile.Prepare(
 		ctx,
 		lint.Target{Path: "src/file.cfg"},
@@ -535,6 +582,7 @@ func TestPreparedRunCancellationAndInvalidRunnerEmission(t *testing.T) {
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("Run(canceled in Check) error=%v", err)
 	}
+
 	if len(result.Diagnostics) != 0 || len(result.RuleErrors) != 0 {
 		t.Fatalf("canceled result=%+v", result)
 	}
@@ -552,6 +600,7 @@ func TestPreparedRunCancellationAndInvalidRunnerEmission(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if len(result.Diagnostics) != 0 ||
 		len(result.RuleErrors) != 1 ||
 		!errors.Is(result.RuleErrors[0].Cause, ErrInvalidDiagnosticIdentity) {
@@ -567,6 +616,7 @@ func TestPreparedRunSuppressesFindingsAndKeepsInputSlicesDetached(t *testing.T) 
 		Message: "native",
 		Code:    "ALPHA1001",
 	}
+
 	if err := engine.registerDiagnostics(spec); err != nil {
 		t.Fatal(err)
 	}
@@ -574,6 +624,7 @@ func TestPreparedRunSuppressesFindingsAndKeepsInputSlicesDetached(t *testing.T) 
 	profile := mustCompileTestProfile(t, engine)
 	inputTags := []lint.DiagnosticTag{lint.DiagnosticTagDeprecated}
 	inputRelated := []lint.RelatedLocation{{Path: "other.cfg", Message: "related"}}
+
 	plan, err := profile.Prepare(
 		context.Background(), lint.Target{Path: "src/file.cfg"}, RunOptions{
 			Suppressions: lint.SuppressionSetFunc(
@@ -598,9 +649,11 @@ func TestPreparedRunSuppressesFindingsAndKeepsInputSlicesDetached(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if len(result.Diagnostics) != 0 || len(result.Suppressed) != 1 {
 		t.Fatalf("result=%+v", result)
 	}
+
 	if result.Suppressed[0].Path != "src/file.cfg" {
 		t.Fatalf("suppression hit=%+v", result.Suppressed[0])
 	}
@@ -624,6 +677,7 @@ func TestPreparedRunSuppressesFindingsAndKeepsInputSlicesDetached(t *testing.T) 
 
 	inputTags[0] = lint.DiagnosticTagUnnecessary
 	inputRelated[0].Message = "mutated"
+
 	if len(result.Diagnostics) != 1 ||
 		result.Diagnostics[0].Tags[0] != lint.DiagnosticTagDeprecated ||
 		result.Diagnostics[0].RelatedLocations[0].Message != "related" {
@@ -633,7 +687,9 @@ func TestPreparedRunSuppressesFindingsAndKeepsInputSlicesDetached(t *testing.T) 
 
 func TestPreparedRunsAreConcurrentAndProfileDiagnosticsStaySeparate(t *testing.T) {
 	engine := newEngineForTest()
+
 	var calls atomic.Int64
+
 	if err := engine.registerRunners(testRunner{
 		spec: lint.RuleSpec{
 			ID:      "module_alpha.runner",
@@ -642,12 +698,15 @@ func TestPreparedRunsAreConcurrentAndProfileDiagnosticsStaySeparate(t *testing.T
 		},
 		run: func(_ context.Context, run *lint.RuleContext, emit lint.DiagnosticEmit) error {
 			calls.Add(1)
+
 			if run.Values["key"] != "value" {
 				emit(lint.Diagnostic{Message: "input mutated"})
+
 				return nil
 			}
 
 			emit(lint.Diagnostic{Message: "runner finding"})
+
 			return nil
 		},
 	}); err != nil {
@@ -661,13 +720,17 @@ func TestPreparedRunsAreConcurrentAndProfileDiagnosticsStaySeparate(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if len(profile.Diagnostics()) != 1 {
 		t.Fatalf("profile diagnostics=%v", profile.Diagnostics())
 	}
 
 	values := map[string]any{"key": "value"}
+
 	var wg sync.WaitGroup
+
 	errCh := make(chan error, 12)
+
 	for i := 0; i < cap(errCh); i++ {
 		wg.Go(func() {
 			plan, err := profile.Prepare(
@@ -675,12 +738,14 @@ func TestPreparedRunsAreConcurrentAndProfileDiagnosticsStaySeparate(t *testing.T
 			)
 			if err != nil {
 				errCh <- err
+
 				return
 			}
 
 			result, err := plan.Run(context.Background(), RunInput{Values: values})
 			if err != nil {
 				errCh <- err
+
 				return
 			}
 
@@ -689,14 +754,18 @@ func TestPreparedRunsAreConcurrentAndProfileDiagnosticsStaySeparate(t *testing.T
 			}
 		})
 	}
+
 	wg.Wait()
 	close(errCh)
+
 	for err := range errCh {
 		t.Error(err)
 	}
+
 	if got := calls.Load(); got != 12 {
 		t.Fatalf("runner calls=%d, want 12", got)
 	}
+
 	if values["key"] != "value" {
 		t.Fatalf("caller Values changed: %v", values)
 	}
@@ -707,6 +776,7 @@ func TestPreparedRunStopOnRuleErrorAndRetainPriorEmissions(t *testing.T) {
 		engine := newEngineForTest()
 		calls := 0
 		firstErr := errors.New("first rule failed")
+
 		if err := engine.registerRunners(
 			testRunner{
 				spec: lint.RuleSpec{
@@ -716,6 +786,7 @@ func TestPreparedRunStopOnRuleErrorAndRetainPriorEmissions(t *testing.T) {
 				},
 				run: func(_ context.Context, _ *lint.RuleContext, emit lint.DiagnosticEmit) error {
 					emit(lint.Diagnostic{Message: "kept"})
+
 					return firstErr
 				},
 			},
@@ -727,6 +798,7 @@ func TestPreparedRunStopOnRuleErrorAndRetainPriorEmissions(t *testing.T) {
 				},
 				run: func(context.Context, *lint.RuleContext, lint.DiagnosticEmit) error {
 					calls++
+
 					return nil
 				},
 			},
@@ -735,6 +807,7 @@ func TestPreparedRunStopOnRuleErrorAndRetainPriorEmissions(t *testing.T) {
 		}
 
 		profile := mustCompileTestProfile(t, engine)
+
 		plan, err := profile.Prepare(
 			context.Background(),
 			lint.Target{Path: "src/file.cfg"},
@@ -759,6 +832,7 @@ func TestPreparedRunStopOnRuleErrorAndRetainPriorEmissions(t *testing.T) {
 		if stop {
 			wantCalls = 0
 		}
+
 		if calls != wantCalls {
 			t.Fatalf("stop=%v, later calls=%d want=%d", stop, calls, wantCalls)
 		}
@@ -774,7 +848,9 @@ func TestPreparedRunCachesApplicablePathMatcherResults(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+
 	matcherCalls := 0
+
 	profile, err := engine.Compile(RunPolicy{Entries: []PolicyRuleEntry{{
 		Selector: "module_alpha.*",
 		Matcher:  PathMatcherFunc(func(string, bool) bool { matcherCalls++; return true }),
@@ -800,9 +876,11 @@ func TestPreparedRunCachesApplicablePathMatcherResults(t *testing.T) {
 	if matcherCalls != 1 {
 		t.Fatalf("matcher calls=%d before Run, want 1", matcherCalls)
 	}
+
 	if _, err := plan.Run(context.Background(), RunInput{}); err != nil {
 		t.Fatal(err)
 	}
+
 	if matcherCalls != 1 {
 		t.Fatalf("matcher calls=%d after Run, want cached 1", matcherCalls)
 	}

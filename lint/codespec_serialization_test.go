@@ -54,16 +54,21 @@ func TestCodeSpecFileKindsJSONYAMLRoundTripPreservesThreeStates(t *testing.T) {
 			t.Run(format+"/"+test.name, func(t *testing.T) {
 				t.Parallel()
 
-				var row CodeSpec
-				var err error
+				var (
+					row CodeSpec
+					err error
+				)
+
 				if format == "json" {
 					err = json.Unmarshal([]byte(test.jsonInput), &row)
 				} else {
 					err = yaml.Unmarshal([]byte(test.yamlInput), &row)
 				}
+
 				if err != nil {
 					t.Fatalf("unmarshal input: %v", err)
 				}
+
 				if (row.FileKinds == nil) != test.wantNil ||
 					!reflect.DeepEqual(row.FileKinds, test.wantKinds) {
 					t.Fatalf(
@@ -90,29 +95,35 @@ func TestCodeSpecFileKindsJSONYAMLRoundTripPreservesThreeStates(t *testing.T) {
 				if test.wantNil {
 					wantEffective = []FileKind{"source.cfg"}
 				}
+
 				if !reflect.DeepEqual(rule.FileKinds, wantEffective) {
 					t.Fatalf("catalog Rule.FileKinds=%#v, want %#v", rule.FileKinds, wantEffective)
 				}
 
 				var encoded []byte
+
 				if format == "json" {
 					encoded, err = json.Marshal(row)
 				} else {
 					encoded, err = yaml.Marshal(row)
 				}
+
 				if err != nil {
 					t.Fatalf("marshal row: %v", err)
 				}
 
 				var roundTripped CodeSpec
+
 				if format == "json" {
 					err = json.Unmarshal(encoded, &roundTripped)
 				} else {
 					err = yaml.Unmarshal(encoded, &roundTripped)
 				}
+
 				if err != nil {
 					t.Fatalf("unmarshal round-trip: %v", err)
 				}
+
 				if (roundTripped.FileKinds == nil) != test.wantNil ||
 					!reflect.DeepEqual(roundTripped.FileKinds, test.wantKinds) {
 					t.Fatalf(

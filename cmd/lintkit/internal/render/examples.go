@@ -40,6 +40,7 @@ func renderPolicyExampleContent(
 		if err != nil {
 			return "", err
 		}
+
 		return strings.TrimSpace(content), nil
 
 	case "yaml":
@@ -47,6 +48,7 @@ func renderPolicyExampleContent(
 		if err != nil {
 			return "", err
 		}
+
 		return strings.TrimSpace(content), nil
 
 	default:
@@ -57,6 +59,7 @@ func renderPolicyExampleContent(
 // renderPolicyExampleJSON renders compact JSON policy example for markdown block.
 func renderPolicyExampleJSON(snapshot lint.RegistrySnapshot) (string, error) {
 	config := sampleRunPolicyConfig(snapshot)
+
 	data, err := json.MarshalIndent(config, "", "  ")
 	if err != nil {
 		return "", fmt.Errorf("marshal policy example json: %w", err)
@@ -68,6 +71,7 @@ func renderPolicyExampleJSON(snapshot lint.RegistrySnapshot) (string, error) {
 // renderPolicyExampleYAML renders compact YAML policy example for markdown block.
 func renderPolicyExampleYAML(snapshot lint.RegistrySnapshot) (string, error) {
 	config := sampleRunPolicyConfig(snapshot)
+
 	data, err := yamlutil.Marshal(config)
 	if err != nil {
 		return "", fmt.Errorf("marshal policy example yaml: %w", err)
@@ -168,6 +172,7 @@ func sampleRuleSelectors(snapshot lint.RegistrySnapshot) sampleSelectors {
 		if out.Scope == "" {
 			module := strings.TrimSpace(specs[index].Module)
 			scope := strings.TrimSpace(specs[index].Scope)
+
 			if module != "" && scope != "" {
 				out.Scope = module + "." + scope + ".*"
 			}

@@ -21,6 +21,7 @@ func TestCollectRegistrySnapshotNoProviders(t *testing.T) {
 	workDir := t.TempDir()
 	goModPath := filepath.Join(workDir, "go.mod")
 	goModText := "module example.com/test\n\ngo 1.26\n"
+
 	if err := os.WriteFile(goModPath, []byte(goModText), 0o600); err != nil {
 		t.Fatalf("WriteFile(go.mod) error: %v", err)
 	}
@@ -40,6 +41,7 @@ func TestCollectRegistrySnapshotProviderCollectionFailure(t *testing.T) {
 	workDir := t.TempDir()
 	goModPath := filepath.Join(workDir, "go.mod")
 	goModText := "module example.com/test\n\ngo 1.26\n"
+
 	if err := os.WriteFile(goModPath, []byte(goModText), 0o600); err != nil {
 		t.Fatalf("WriteFile(go.mod) error: %v", err)
 	}

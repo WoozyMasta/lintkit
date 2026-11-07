@@ -7,6 +7,7 @@ package lint
 // MarshalYAML preserves nil and explicitly empty FileKinds slices.
 func (spec CodeSpec) MarshalYAML() (any, error) {
 	var fileKinds *[]FileKind
+
 	if spec.FileKinds != nil {
 		fileKinds = &spec.FileKinds
 	}

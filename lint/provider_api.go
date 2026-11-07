@@ -56,6 +56,7 @@ func (provider *DiagnosticProvider[Native]) Catalog() CodeCatalog {
 	if provider == nil {
 		return CodeCatalog{}
 	}
+
 	return provider.catalog
 }
 
@@ -88,6 +89,7 @@ func (provider *DiagnosticProvider[Native]) Convert(
 
 		code, diagnostic := provider.convert(items[index])
 		rule, ok := provider.catalog.byCode[code]
+
 		if !ok {
 			return nil, fmt.Errorf(
 				"%w: module %q code %d",
@@ -119,11 +121,14 @@ func (provider *DiagnosticProvider[Native]) Convert(
 
 		diagnostic.RuleID = rule.ID
 		diagnostic.Code = rule.Code
+
 		if diagnostic.Message == "" {
 			diagnostic.Message = rule.Message
 		}
+
 		out[index] = diagnostic
 	}
+
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}

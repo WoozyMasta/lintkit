@@ -18,6 +18,7 @@ func Marshal(value any) ([]byte, error) {
 
 	encoder := yaml.NewEncoder(&out)
 	encoder.SetIndent(2)
+
 	if err := encoder.Encode(value); err != nil {
 		return nil, fmt.Errorf("encode yaml: %w", err)
 	}
