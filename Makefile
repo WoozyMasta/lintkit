@@ -1,12 +1,13 @@
-GO          ?= go
-LINTER      ?= golangci-lint
-ALIGNER     ?= betteralign
-SCHEMADOC   ?= schemadoc
-VULNCHECK   ?= govulncheck
-BENCHSTAT   ?= benchstat
-BENCH_COUNT ?= 6
-BENCH_REF   ?= bench_baseline.txt
-FUZZ_TIME   ?= 20s
+GO               ?= go
+LINTER           ?= golangci-lint
+ALIGNER          ?= betteralign
+SCHEMADOC        ?= schemadoc
+VULNCHECK        ?= govulncheck
+VULNCHECK_SOFT   ?= 0
+BENCHSTAT        ?= benchstat
+BENCH_COUNT      ?= 6
+BENCH_REF        ?= bench_baseline.txt
+FUZZ_TIME        ?= 20s
 
 BINARY           ?= lintkit
 CMD_PKG          ?= ./cmd/lintkit
@@ -36,6 +37,8 @@ ifeq ($(RACE),1)
 	EXTRA_BUILD_FLAGS := -race
 endif
 
+.NOTPARALLEL:
+
 .PHONY: clean build release
 
 clean:
@@ -63,10 +66,11 @@ release: clean
 		-o $$out $(CMD_PKG) || exit $$?; \
 	done
 
-.PHONY: check ci
+.PHONY: check-fast check ci
 
-check: verify tidy fmt vet vulncheck lint-fix align-fix test generate test-race fuzz release-notes
-ci: download tools-ci verify tidy-check vulncheck fmt-check generate-check vet lint align test fuzz
+check-fast: verify tidy vet align-fix lint-fix test
+check: check-fast test-race vulncheck fuzz generate release-notes
+ci: download tools-ci verify tidy-check vulncheck generate-check vet lint align test fuzz
 
 .PHONY: test test-race fuzz
 
@@ -97,7 +101,7 @@ bench-fast:
 bench-reset:
 	rm -f "$(BENCH_REF)"
 
-.PHONY: download verify vet tidy tidy-check fmt fmt-check lint lint-fix align align-fix
+.PHONY: download verify vet tidy tidy-check fmt fmt-check lint lint-fix lint-names align align-fix
 
 download:
 	$(GO) mod download
@@ -113,39 +117,39 @@ tidy:
 
 tidy-check:
 	@$(GO) mod tidy
-	@git diff --stat --exit-code -- go.mod go.sum || ( \
+	@test -z "$$(git status --porcelain -- go.mod go.sum)" || { \
 		echo "go mod tidy: repository is not tidy"; \
 		exit 1; \
-	)
+	}
 
 fmt:
-	gofmt -w .
+	$(LINTER) fmt ./...
 
 fmt-check:
-	@files="$$(gofmt -l .)"; \
-	if [ -n "$$files" ]; then \
-		echo "$$files"; \
-		echo "gofmt: files need formatting"; \
-		exit 1; \
-	fi
+	$(LINTER) fmt --diff ./...
 
-lint:
+vulncheck:
+	$(VULNCHECK) ./... $(if $(filter 1,$(VULNCHECK_SOFT)),|| test $$? -eq 3)
+
+lint: lint-names
 	$(LINTER) run ./...
 
-lint-fix:
+lint-fix: fmt lint-names
 	$(LINTER) run --fix --disable=goheader ./...
-	@grep -rnE --include='*.go' '^//.*(\^20\[|\^\()' .; test $$? -eq 1
+	@git grep --untracked --exclude-standard -nE '^//.*(\^20\[|\^\()' -- '*.go'; test $$? -eq 1
 	$(LINTER) run --enable-only=goheader ./...
+
+lint-names:
+	@if out=$$(git grep -nP '^(?!.*//\s*nolint:fname\b)\s*func\s+\w{65,}\(' -- '*.go'); then \
+		printf '%s\n' 'Function names exceed 64 characters. Shorten them:' "$$out"; \
+		exit 1; \
+	else test $$? -eq 1; fi
 
 align:
 	$(ALIGNER) ./...
 
 align-fix:
-	-$(ALIGNER) -apply ./...
-	$(ALIGNER) ./...
-
-vulncheck:
-	$(VULNCHECK) ./...
+	$(ALIGNER) -apply ./... || { test $$? -eq 3 && $(ALIGNER) ./...; }
 
 .PHONY: tools tools-ci tool-golangci-lint tool-betteralign tool-benchstat tool-govulncheck tool-schemadoc
 
