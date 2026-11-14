@@ -6,6 +6,7 @@ package lint
 
 import "testing"
 
+// TestNormalizeFileKind covers normalization of file kind.
 func TestNormalizeFileKind(t *testing.T) {
 	if got := NormalizeFileKind("  Source.CFG  "); got != "source.cfg" {
 		t.Fatalf("NormalizeFileKind()=%q, want source.cfg", got)
@@ -16,6 +17,7 @@ func TestNormalizeFileKind(t *testing.T) {
 	}
 }
 
+// TestNormalizeFileKinds covers normalization of file kinds.
 func TestNormalizeFileKinds(t *testing.T) {
 	got := NormalizeFileKinds([]FileKind{
 		" source.cfg ",
@@ -33,6 +35,7 @@ func TestNormalizeFileKinds(t *testing.T) {
 	}
 }
 
+// TestSupportsFileKind covers supports file kind behavior.
 func TestSupportsFileKind(t *testing.T) {
 	if !SupportsFileKind(nil, "source.cfg") {
 		t.Fatal("SupportsFileKind(nil, source.cfg)=false, want true")

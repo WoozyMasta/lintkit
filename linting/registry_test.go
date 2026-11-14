@@ -11,6 +11,7 @@ import (
 	"github.com/woozymasta/lintkit/lint"
 )
 
+// TestRegistryRegisterAndRuleLookup covers registry registration of and rule lookup.
 func TestRegistryRegisterAndRuleLookup(t *testing.T) {
 	t.Parallel()
 
@@ -72,6 +73,7 @@ func TestRegistryTrimsRuleIDOnlyAtItsOuterBoundary(t *testing.T) {
 	}
 }
 
+// TestRegistryRegisterDuplicateRuleID covers registry registration of duplicate rule id.
 func TestRegistryRegisterDuplicateRuleID(t *testing.T) {
 	t.Parallel()
 
@@ -93,6 +95,7 @@ func TestRegistryRegisterDuplicateRuleID(t *testing.T) {
 	}
 }
 
+// TestRegistryRegisterDuplicateRuleCode covers registry registration of duplicate rule code.
 func TestRegistryRegisterDuplicateRuleCode(t *testing.T) {
 	t.Parallel()
 
@@ -119,6 +122,8 @@ func TestRegistryRegisterDuplicateRuleCode(t *testing.T) {
 	}
 }
 
+// TestRegistryRegisterManyIsAtomicAgainstExistingDuplicates
+// covers registry registration of many is atomic against existing duplicates.
 func TestRegistryRegisterManyIsAtomicAgainstExistingDuplicates(t *testing.T) {
 	t.Parallel()
 
@@ -156,6 +161,8 @@ func TestRegistryRegisterManyIsAtomicAgainstExistingDuplicates(t *testing.T) {
 	}
 }
 
+// TestRegistryRegisterManyDuplicateCodeInBatch
+// covers registry registration of many duplicate code in batch.
 func TestRegistryRegisterManyDuplicateCodeInBatch(t *testing.T) {
 	t.Parallel()
 
@@ -186,6 +193,7 @@ func TestRegistryRegisterManyDuplicateCodeInBatch(t *testing.T) {
 	}
 }
 
+// TestRegistryRulesDeterministicOrder covers registry rules deterministic order behavior.
 func TestRegistryRulesDeterministicOrder(t *testing.T) {
 	t.Parallel()
 
@@ -228,6 +236,7 @@ func TestRegistryRulesDeterministicOrder(t *testing.T) {
 	}
 }
 
+// TestRegistryRegisterValidation covers registry registration of validation.
 func TestRegistryRegisterValidation(t *testing.T) {
 	t.Parallel()
 
@@ -372,6 +381,7 @@ func TestRegistryRegisterValidation(t *testing.T) {
 	}
 }
 
+// TestRegistryRegisterModule covers registry registration of module.
 func TestRegistryRegisterModule(t *testing.T) {
 	t.Parallel()
 
@@ -399,6 +409,8 @@ func TestRegistryRegisterModule(t *testing.T) {
 	}
 }
 
+// TestRegistryModuleDocumentationURLMergeAndConflict
+// covers registry module documentation url merge and conflict behavior.
 func TestRegistryModuleDocumentationURLMergeAndConflict(t *testing.T) {
 	t.Parallel()
 
@@ -448,6 +460,8 @@ func TestRegistryModuleDocumentationURLMergeAndConflict(t *testing.T) {
 	}
 }
 
+// TestRegistryModuleDocumentationURLMergesAfterImplicitModule
+// covers registry module documentation url merging of after implicit module.
 func TestRegistryModuleDocumentationURLMergesAfterImplicitModule(t *testing.T) {
 	t.Parallel()
 
@@ -475,6 +489,8 @@ func TestRegistryModuleDocumentationURLMergesAfterImplicitModule(t *testing.T) {
 	}
 }
 
+// TestRegistryRejectsModuleDocumentationURLControlCharacters
+// covers registry rejection of module documentation url control characters.
 func TestRegistryRejectsModuleDocumentationURLControlCharacters(t *testing.T) {
 	t.Parallel()
 
@@ -489,6 +505,7 @@ func TestRegistryRejectsModuleDocumentationURLControlCharacters(t *testing.T) {
 	}
 }
 
+// TestRegistryRegisterModuleConflict covers registry registration of module conflict.
 func TestRegistryRegisterModuleConflict(t *testing.T) {
 	t.Parallel()
 
@@ -509,6 +526,7 @@ func TestRegistryRegisterModuleConflict(t *testing.T) {
 	}
 }
 
+// TestRegistrySnapshotIncludesModules covers registry snapshot inclusion of modules.
 func TestRegistrySnapshotIncludesModules(t *testing.T) {
 	t.Parallel()
 
@@ -540,6 +558,8 @@ func TestRegistrySnapshotIncludesModules(t *testing.T) {
 	}
 }
 
+// TestRegistrySnapshotCacheInvalidationAndClone
+// covers registry snapshot cache invalidation and cloning of.
 func TestRegistrySnapshotCacheInvalidationAndClone(t *testing.T) {
 	t.Parallel()
 
@@ -586,6 +606,8 @@ func TestRegistrySnapshotCacheInvalidationAndClone(t *testing.T) {
 	}
 }
 
+// TestRegistryRuleDetachedFromInputAndOutputMutations
+// covers registry rule detached from input and output mutations behavior.
 func TestRegistryRuleDetachedFromInputAndOutputMutations(t *testing.T) {
 	t.Parallel()
 
@@ -673,6 +695,8 @@ func TestRegistryRuleDetachedFromInputAndOutputMutations(t *testing.T) {
 	}
 }
 
+// TestRegistryRulesByModuleDetachesNestedMetadata
+// covers registry rules by module detachment of nested metadata.
 func TestRegistryRulesByModuleDetachesNestedMetadata(t *testing.T) {
 	registry := NewRegistry()
 	if err := registry.Register(lint.RuleSpec{
@@ -710,6 +734,8 @@ func TestRegistryRulesByModuleDetachesNestedMetadata(t *testing.T) {
 	}
 }
 
+// TestRegistryRejectsReservedServiceIdentities
+// covers registry rejection of reserved service identities.
 func TestRegistryRejectsReservedServiceIdentities(t *testing.T) {
 	registry := NewRegistry()
 	if err := registry.Register(lint.RuleSpec{

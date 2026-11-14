@@ -12,6 +12,7 @@ import (
 	"github.com/woozymasta/lintkit/lint"
 )
 
+// TestAppendServiceRules covers append service rules behavior.
 func TestAppendServiceRules(t *testing.T) {
 	t.Parallel()
 
@@ -42,6 +43,8 @@ func TestAppendServiceRules(t *testing.T) {
 	}
 }
 
+// TestAppendServiceRulesRejectsForgedIdentityWithoutMutatingInput
+// covers append service rules rejection of forged identity without mutating input.
 func TestAppendServiceRulesRejectsForgedIdentityWithoutMutatingInput(t *testing.T) {
 	input := lint.RegistrySnapshot{
 		Modules: make([]lint.ModuleSpec, 0, 2),
@@ -129,6 +132,7 @@ func TestAppendServiceRulesRejectsAllReservedIdentityConflicts(t *testing.T) {
 	}
 }
 
+// TestAppendServiceRulesIdempotent covers append service rules idempotent behavior.
 func TestAppendServiceRulesIdempotent(t *testing.T) {
 	t.Parallel()
 
@@ -151,6 +155,7 @@ func TestAppendServiceRulesIdempotent(t *testing.T) {
 	}
 }
 
+// TestCollectPolicyServiceDiagnostics covers collect policy service diagnostics behavior.
 func TestCollectPolicyServiceDiagnostics(t *testing.T) {
 	t.Parallel()
 

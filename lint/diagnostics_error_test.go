@@ -9,6 +9,8 @@ import (
 	"testing"
 )
 
+// TestErrorFromDiagnosticsDefaultThreshold
+// covers error from diagnostics default threshold behavior.
 func TestErrorFromDiagnosticsDefaultThreshold(t *testing.T) {
 	t.Parallel()
 
@@ -56,6 +58,8 @@ func TestErrorFromDiagnosticsDefaultThreshold(t *testing.T) {
 	}
 }
 
+// TestErrorFromDiagnosticsWarningThreshold
+// covers error from diagnostics warning threshold behavior.
 func TestErrorFromDiagnosticsWarningThreshold(t *testing.T) {
 	t.Parallel()
 
@@ -104,6 +108,8 @@ func TestErrorFromDiagnosticsWarningThreshold(t *testing.T) {
 	}
 }
 
+// TestErrorFromDiagnosticsInvalidThreshold
+// covers error from diagnostics invalid threshold behavior.
 func TestErrorFromDiagnosticsInvalidThreshold(t *testing.T) {
 	t.Parallel()
 
@@ -116,6 +122,8 @@ func TestErrorFromDiagnosticsInvalidThreshold(t *testing.T) {
 	}
 }
 
+// TestErrorFromDiagnosticsReturnsDetachedCopy
+// covers error from diagnostics returned values for detached copy.
 func TestErrorFromDiagnosticsReturnsDetachedCopy(t *testing.T) {
 	t.Parallel()
 

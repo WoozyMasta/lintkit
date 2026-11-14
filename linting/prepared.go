@@ -39,6 +39,7 @@ type PreparedRun struct {
 	used           bool                    // Whether the single-use plan has started Run.
 }
 
+// preparedEmitter validates runner findings and appends accepted findings to the run result.
 type preparedEmitter struct {
 	ctx              context.Context // Active caller context.
 	plan             *PreparedRun    // Run plan used for target normalization.

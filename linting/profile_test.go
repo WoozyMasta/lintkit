@@ -13,6 +13,7 @@ import (
 	"github.com/woozymasta/lintkit/lint"
 )
 
+// TestEngineCompileUsesOneOrderedPolicy covers engine compile use of one ordered policy.
 func TestEngineCompileUsesOneOrderedPolicy(t *testing.T) {
 	engine := newEngineForTest()
 	spec := lint.RuleSpec{
@@ -65,6 +66,8 @@ func TestEngineCompileUsesOneOrderedPolicy(t *testing.T) {
 	}
 }
 
+// TestEngineCompileStrictAndSoftUnknownSelectors
+// covers engine compile strict and soft unknown selectors behavior.
 func TestEngineCompileStrictAndSoftUnknownSelectors(t *testing.T) {
 	engine := newEngineForTest()
 	if err := engine.registerRunners(testRunner{
@@ -142,6 +145,8 @@ func TestEngineCompileRejectsWhitespaceWithinSelectorTokens(t *testing.T) {
 	}
 }
 
+// TestCompileConfigOverlayCanRestoreStrictMode
+// covers compile config overlay can restore strict mode behavior.
 func TestCompileConfigOverlayCanRestoreStrictMode(t *testing.T) {
 	engine := newEngineForTest()
 	if err := engine.registerRunners(testRunner{
@@ -176,6 +181,8 @@ func TestCompileConfigOverlayCanRestoreStrictMode(t *testing.T) {
 	}
 }
 
+// TestOrderedPolicyDecisionIsFieldWiseAndSelectorOrderWins
+// covers ordered policy decision is field wise and selector order wins behavior.
 func TestOrderedPolicyDecisionIsFieldWiseAndSelectorOrderWins(t *testing.T) {
 	engine := newEngineForTest()
 	spec := lint.RuleSpec{

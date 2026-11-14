@@ -11,6 +11,7 @@ import (
 	"testing"
 )
 
+// TestRegistryExportGoldenFiles covers registry export golden files behavior.
 func TestRegistryExportGoldenFiles(t *testing.T) {
 	t.Parallel()
 

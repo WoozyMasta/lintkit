@@ -6,7 +6,7 @@ package app
 
 import "testing"
 
-// TestResolveOutputFormat verifies explicit and extension-based format selection.
+// TestResolveOutputFormat covers resolve output format behavior.
 func TestResolveOutputFormat(t *testing.T) {
 	t.Parallel()
 

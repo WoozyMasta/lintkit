@@ -11,6 +11,7 @@ import (
 	"github.com/woozymasta/lintkit/lint"
 )
 
+// TestMergeRunPolicyConfig covers merge run policy config behavior.
 func TestMergeRunPolicyConfig(t *testing.T) {
 	t.Parallel()
 
@@ -69,6 +70,8 @@ func TestMergeRunPolicyConfig(t *testing.T) {
 	}
 }
 
+// TestMergeRunPolicyConfigRejectsInvalidRules
+// covers merge run policy config rejection of invalid rules.
 func TestMergeRunPolicyConfigRejectsInvalidRules(t *testing.T) {
 	t.Parallel()
 
@@ -91,6 +94,8 @@ func TestMergeRunPolicyConfigRejectsInvalidRules(t *testing.T) {
 	}
 }
 
+// TestMergeRunPolicyConfigRejectsInvalidFailOn
+// covers merge run policy config rejection of invalid fail on.
 func TestMergeRunPolicyConfigRejectsInvalidFailOn(t *testing.T) {
 	t.Parallel()
 
@@ -106,6 +111,7 @@ func TestMergeRunPolicyConfigRejectsInvalidFailOn(t *testing.T) {
 	}
 }
 
+// TestRunPolicyConfigMergeMethod covers run policy config merge method behavior.
 func TestRunPolicyConfigMergeMethod(t *testing.T) {
 	t.Parallel()
 

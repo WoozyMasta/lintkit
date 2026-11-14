@@ -12,6 +12,7 @@ import (
 	"github.com/woozymasta/lintkit/lint"
 )
 
+// TestValidateCatalogContract covers validation of catalog contract.
 func TestValidateCatalogContract(t *testing.T) {
 	t.Parallel()
 
@@ -53,6 +54,8 @@ func TestValidateCatalogContract(t *testing.T) {
 	}
 }
 
+// TestValidateCatalogContractDefaultsSeverityToWarning
+// covers validation of catalog contract defaults severity to warning.
 func TestValidateCatalogContractDefaultsSeverityToWarning(t *testing.T) {
 	catalog := []lint.CodeSpec{{Code: 1001, Name: "rule", Message: "rule"}}
 	rules := []lint.RuleSpec{{
@@ -71,6 +74,7 @@ func TestValidateCatalogContractDefaultsSeverityToWarning(t *testing.T) {
 	}
 }
 
+// TestValidateCatalogContractDuplicateCode covers validation of catalog contract duplicate code.
 func TestValidateCatalogContractDuplicateCode(t *testing.T) {
 	t.Parallel()
 
@@ -106,6 +110,7 @@ func TestValidateCatalogContractDuplicateCode(t *testing.T) {
 	}
 }
 
+// TestValidateCatalogContractUnknownRuleID covers validation of catalog contract unknown rule id.
 func TestValidateCatalogContractUnknownRuleID(t *testing.T) {
 	t.Parallel()
 
@@ -130,6 +135,8 @@ func TestValidateCatalogContractUnknownRuleID(t *testing.T) {
 	}
 }
 
+// TestValidateCatalogContractNonNormalizedFileKinds
+// covers validation of catalog contract non normalized file kinds.
 func TestValidateCatalogContractNonNormalizedFileKinds(t *testing.T) {
 	t.Parallel()
 
@@ -155,6 +162,7 @@ func TestValidateCatalogContractNonNormalizedFileKinds(t *testing.T) {
 	}
 }
 
+// TestValidateCodeCatalogContract covers validation of code catalog contract.
 func TestValidateCodeCatalogContract(t *testing.T) {
 	t.Parallel()
 
@@ -179,6 +187,8 @@ func TestValidateCodeCatalogContract(t *testing.T) {
 	}
 }
 
+// TestValidateCodeCatalogContractEmptyModule
+// covers validation of code catalog contract empty module.
 func TestValidateCodeCatalogContractEmptyModule(t *testing.T) {
 	t.Parallel()
 

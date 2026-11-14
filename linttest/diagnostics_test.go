@@ -11,6 +11,7 @@ import (
 	"github.com/woozymasta/lintkit/lint"
 )
 
+// TestSortDiagnostics covers sort diagnostics behavior.
 func TestSortDiagnostics(t *testing.T) {
 	t.Parallel()
 
@@ -60,6 +61,7 @@ func TestSortDiagnostics(t *testing.T) {
 	}
 }
 
+// TestSortedDiagnosticsReturnsCopy covers sorted diagnostics returned values for copy.
 func TestSortedDiagnosticsReturnsCopy(t *testing.T) {
 	t.Parallel()
 
@@ -83,6 +85,7 @@ func TestSortedDiagnosticsReturnsCopy(t *testing.T) {
 	}
 }
 
+// TestValidateDiagnosticsEqualIgnoresOrder covers validation of diagnostics equal ignores order.
 func TestValidateDiagnosticsEqualIgnoresOrder(t *testing.T) {
 	t.Parallel()
 
@@ -116,6 +119,8 @@ func TestValidateDiagnosticsEqualIgnoresOrder(t *testing.T) {
 	}
 }
 
+// TestValidateDiagnosticsEqualReportsMismatch
+// covers validation of diagnostics equal reports mismatch.
 func TestValidateDiagnosticsEqualReportsMismatch(t *testing.T) {
 	t.Parallel()
 

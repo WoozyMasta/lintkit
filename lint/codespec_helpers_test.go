@@ -6,6 +6,7 @@ package lint
 
 import "testing"
 
+// TestNewCodeSpec covers new code spec behavior.
 func TestNewCodeSpec(t *testing.T) {
 	t.Parallel()
 
@@ -33,6 +34,7 @@ func TestNewCodeSpec(t *testing.T) {
 	}
 }
 
+// TestNewCodeSpecWithOptions covers new code spec with options behavior.
 func TestNewCodeSpecWithOptions(t *testing.T) {
 	t.Parallel()
 
@@ -80,6 +82,7 @@ func TestNewCodeSpecWithOptions(t *testing.T) {
 	}
 }
 
+// TestSeverityCodeSpecHelpers covers severity code spec helpers behavior.
 func TestSeverityCodeSpecHelpers(t *testing.T) {
 	t.Parallel()
 

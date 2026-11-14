@@ -10,35 +10,42 @@ import (
 	"testing"
 )
 
+// nativeTestDiagnostic is the source value converted by provider API tests.
 type nativeTestDiagnostic struct {
 	code    Code
 	message string
 }
 
+// apiCaptureRegistrar records registrations made by provider API tests.
 type apiCaptureRegistrar struct {
 	modules     []ModuleSpec
 	diagnostics []RuleSpec
 	runners     []RuleRunner
 }
 
+// RegisterModule captures module metadata registered by the provider.
 func (registrar *apiCaptureRegistrar) RegisterModule(spec ModuleSpec) error {
 	registrar.modules = append(registrar.modules, spec)
 
 	return nil
 }
 
+// RegisterDiagnostics captures rule metadata registered by the provider.
 func (registrar *apiCaptureRegistrar) RegisterDiagnostics(specs ...RuleSpec) error {
 	registrar.diagnostics = append(registrar.diagnostics, specs...)
 
 	return nil
 }
 
+// RegisterRunners captures executable rules registered by the provider.
 func (registrar *apiCaptureRegistrar) RegisterRunners(runners ...RuleRunner) error {
 	registrar.runners = append(registrar.runners, runners...)
 
 	return nil
 }
 
+// TestDiagnosticProviderRegistersMetadataAndConvertsNativeItems
+// covers diagnostic provider registration of metadata and converts native items.
 func TestDiagnosticProviderRegistersMetadataAndConvertsNativeItems(t *testing.T) {
 	provider, err := NewDiagnosticProvider(
 		CodeCatalogConfig{
@@ -107,6 +114,8 @@ func TestDiagnosticProviderRegistersMetadataAndConvertsNativeItems(t *testing.T)
 	}
 }
 
+// TestDiagnosticProviderRejectsUnknownAndForgedIdentity
+// covers diagnostic provider rejection of unknown and forged identity.
 func TestDiagnosticProviderRejectsUnknownAndForgedIdentity(t *testing.T) {
 	provider := newTestDiagnosticProvider(t)
 
@@ -125,6 +134,8 @@ func TestDiagnosticProviderRejectsUnknownAndForgedIdentity(t *testing.T) {
 	}
 }
 
+// TestDiagnosticProviderChecksCancellationDuringConversion
+// covers diagnostic provider checks for cancellation during conversion.
 func TestDiagnosticProviderChecksCancellationDuringConversion(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 
@@ -153,6 +164,8 @@ func TestDiagnosticProviderChecksCancellationDuringConversion(t *testing.T) {
 	}
 }
 
+// TestDiagnosticProviderChecksCancellationAfterLastConversion
+// covers diagnostic provider checks for cancellation after last conversion.
 func TestDiagnosticProviderChecksCancellationAfterLastConversion(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 
@@ -175,6 +188,8 @@ func TestDiagnosticProviderChecksCancellationAfterLastConversion(t *testing.T) {
 	}
 }
 
+// TestCodeCatalogUsesStableIdentityAndDetachedOptions
+// covers code catalog use of stable identity and detached options.
 func TestCodeCatalogUsesStableIdentityAndDetachedOptions(t *testing.T) {
 	options := map[string]any{"nested": []any{"before"}}
 	fileKinds := []FileKind{"source.cfg"}
@@ -246,6 +261,8 @@ func TestCodeCatalogUsesStableIdentityAndDetachedOptions(t *testing.T) {
 	}
 }
 
+// TestCodeCatalogRejectsNormalizedScopeDuplicates
+// covers code catalog rejection of normalized scope duplicates.
 func TestCodeCatalogRejectsNormalizedScopeDuplicates(t *testing.T) {
 	paddedScope := " parse "
 	_, err := NewCodeCatalog(CodeCatalogConfig{
@@ -262,6 +279,8 @@ func TestCodeCatalogRejectsNormalizedScopeDuplicates(t *testing.T) {
 	}
 }
 
+// TestCloneOptionsRejectsUnsupportedValuesAndCycles
+// covers cloning of options rejects unsupported values and cycles.
 func TestCloneOptionsRejectsUnsupportedValuesAndCycles(t *testing.T) {
 	if _, err := CloneOptions(map[string]any{"bad": make(chan int)}); !errors.Is(err, ErrInvalidOptions) {
 		t.Fatalf("CloneOptions(unsupported) error=%v, want ErrInvalidOptions", err)
@@ -275,6 +294,7 @@ func TestCloneOptionsRejectsUnsupportedValuesAndCycles(t *testing.T) {
 	}
 }
 
+// newTestDiagnosticProvider builds a diagnostic provider for API tests.
 func newTestDiagnosticProvider(t *testing.T) *DiagnosticProvider[nativeTestDiagnostic] {
 	t.Helper()
 

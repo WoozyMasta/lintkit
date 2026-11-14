@@ -17,6 +17,8 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
+// TestRunOptionsRuleIDsJSONYAMLNilAndEmpty
+// covers run options rule i ds jsonyaml nil and empty behavior.
 func TestRunOptionsRuleIDsJSONYAMLNilAndEmpty(t *testing.T) {
 	for _, format := range []string{"json", "yaml"} {
 		for _, input := range []RunOptions{
@@ -59,6 +61,8 @@ func TestRunOptionsRuleIDsJSONYAMLNilAndEmpty(t *testing.T) {
 	}
 }
 
+// TestPreparedRunAppliesMetadataFindingsDirectly
+// covers prepared run applies metadata findings directly behavior.
 func TestPreparedRunAppliesMetadataFindingsDirectly(t *testing.T) {
 	engine := newEngineForTest()
 	spec := lint.RuleSpec{
@@ -117,6 +121,8 @@ func TestPreparedRunAppliesMetadataFindingsDirectly(t *testing.T) {
 	}
 }
 
+// TestPreparedRunRejectsInvalidFindingsAtomically
+// covers prepared run rejection of invalid findings atomically.
 func TestPreparedRunRejectsInvalidFindingsAtomically(t *testing.T) {
 	engine := newEngineForTest()
 	spec := lint.RuleSpec{
@@ -150,6 +156,8 @@ func TestPreparedRunRejectsInvalidFindingsAtomically(t *testing.T) {
 	}
 }
 
+// TestPreparedRunRejectsRunnerBackedFindingsAndBadRanges
+// covers prepared run rejection of runner backed findings and bad ranges.
 func TestPreparedRunRejectsRunnerBackedFindingsAndBadRanges(t *testing.T) {
 	engine := newEngineForTest()
 	spec := lint.RuleSpec{ID: "module_alpha.runner", Module: "module_alpha", Message: "runner"}
@@ -203,6 +211,8 @@ func TestPreparedRunRejectsRunnerBackedFindingsAndBadRanges(t *testing.T) {
 	}
 }
 
+// TestPreparedRunInfersRelatedPathAndRejectsReversedRelatedRange
+// covers prepared run inference of related path and rejects reversed related range.
 func TestPreparedRunInfersRelatedPathAndRejectsReversedRelatedRange(t *testing.T) {
 	engine := newEngineForTest()
 	spec := lint.RuleSpec{ID: "module_alpha.native", Module: "module_alpha", Message: "native"}
@@ -267,6 +277,8 @@ func TestPreparedRunInfersRelatedPathAndRejectsReversedRelatedRange(t *testing.T
 	}
 }
 
+// TestPreparedRunOptionsAreDetachedAndValuesAreBorrowedReadOnly
+// covers prepared run options are detached and values are borrowed read only behavior.
 func TestPreparedRunOptionsAreDetachedAndValuesAreBorrowedReadOnly(t *testing.T) {
 	engine := newEngineForTest()
 	inputValues := map[string]any{"caller": "untouched"}
@@ -339,6 +351,8 @@ func TestPreparedRunOptionsAreDetachedAndValuesAreBorrowedReadOnly(t *testing.T)
 	}
 }
 
+// TestPreparedRunSelectionNilEmptyAndValidation
+// covers prepared run selection nil empty and validation behavior.
 func TestPreparedRunSelectionNilEmptyAndValidation(t *testing.T) {
 	engine := newEngineForTest()
 	calls := []string{}
@@ -466,6 +480,7 @@ func TestPreparedRunSelectionNilEmptyAndValidation(t *testing.T) {
 	}
 }
 
+// TestPreparedRunSingleUseAndCancellation covers prepared run single use of and cancellation.
 func TestPreparedRunSingleUseAndCancellation(t *testing.T) {
 	engine := newEngineForTest()
 	profile := mustCompileTestProfile(t, engine)
@@ -496,6 +511,7 @@ func TestPreparedRunSingleUseAndCancellation(t *testing.T) {
 	}
 }
 
+// TestPreparedRunRuleErrorsUnwrapAndContinue covers prepared run rule errors unwrap and continue behavior.
 func TestPreparedRunRuleErrorsUnwrapAndContinue(t *testing.T) {
 	engine := newEngineForTest()
 	wantErr := errors.New("runner failure")
@@ -534,6 +550,8 @@ func TestPreparedRunRuleErrorsUnwrapAndContinue(t *testing.T) {
 	}
 }
 
+// TestPreparedRunCancellationAndInvalidRunnerEmission
+// covers prepared run cancellation and invalid runner emission behavior.
 func TestPreparedRunCancellationAndInvalidRunnerEmission(t *testing.T) {
 	engine := newEngineForTest()
 	ctx, cancel := context.WithCancel(context.Background())
@@ -608,6 +626,8 @@ func TestPreparedRunCancellationAndInvalidRunnerEmission(t *testing.T) {
 	}
 }
 
+// TestPreparedRunSuppressesFindingsAndKeepsInputSlicesDetached
+// covers prepared run suppression of findings and keeps input slices detached.
 func TestPreparedRunSuppressesFindingsAndKeepsInputSlicesDetached(t *testing.T) {
 	engine := newEngineForTest()
 	spec := lint.RuleSpec{
@@ -685,6 +705,8 @@ func TestPreparedRunSuppressesFindingsAndKeepsInputSlicesDetached(t *testing.T) 
 	}
 }
 
+// TestPreparedRunsAreConcurrentAndProfileDiagnosticsStaySeparate
+// covers prepared runs are concurrent and profile diagnostics stay separate behavior.
 func TestPreparedRunsAreConcurrentAndProfileDiagnosticsStaySeparate(t *testing.T) {
 	engine := newEngineForTest()
 
@@ -771,6 +793,8 @@ func TestPreparedRunsAreConcurrentAndProfileDiagnosticsStaySeparate(t *testing.T
 	}
 }
 
+// TestPreparedRunStopOnRuleErrorAndRetainPriorEmissions
+// covers prepared run stop on rule error and retain prior emissions behavior.
 func TestPreparedRunStopOnRuleErrorAndRetainPriorEmissions(t *testing.T) {
 	for _, stop := range []bool{false, true} {
 		engine := newEngineForTest()
@@ -839,6 +863,8 @@ func TestPreparedRunStopOnRuleErrorAndRetainPriorEmissions(t *testing.T) {
 	}
 }
 
+// TestPreparedRunCachesApplicablePathMatcherResults
+// covers prepared run caching of applicable path matcher results.
 func TestPreparedRunCachesApplicablePathMatcherResults(t *testing.T) {
 	engine := newEngineForTest()
 	for _, id := range []string{"module_alpha.one", "module_alpha.two"} {

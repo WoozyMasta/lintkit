@@ -12,6 +12,8 @@ import (
 	"github.com/woozymasta/lintkit/lint"
 )
 
+// TestRunPolicyConfigBuildWithoutPatterns
+// covers run policy config construction of without patterns.
 func TestRunPolicyConfigBuildWithoutPatterns(t *testing.T) {
 	t.Parallel()
 
@@ -35,6 +37,8 @@ func TestRunPolicyConfigBuildWithoutPatterns(t *testing.T) {
 	}
 }
 
+// TestRunPolicyConfigBuildNormalizesRules
+// covers run policy config construction of normalizes rules.
 func TestRunPolicyConfigBuildNormalizesRules(t *testing.T) {
 	t.Parallel()
 
@@ -77,6 +81,8 @@ func TestRunPolicyConfigBuildNormalizesRules(t *testing.T) {
 	}
 }
 
+// TestRunPolicyConfigBuildNeedsCompilerForPatterns
+// covers run policy config construction of needs compiler for patterns.
 func TestRunPolicyConfigBuildNeedsCompilerForPatterns(t *testing.T) {
 	t.Parallel()
 
@@ -90,6 +96,8 @@ func TestRunPolicyConfigBuildNeedsCompilerForPatterns(t *testing.T) {
 	}
 }
 
+// TestRunPolicyConfigBuildRejectsInvalidRule
+// covers run policy config construction of rejects invalid rule.
 func TestRunPolicyConfigBuildRejectsInvalidRule(t *testing.T) {
 	t.Parallel()
 
@@ -105,6 +113,8 @@ func TestRunPolicyConfigBuildRejectsInvalidRule(t *testing.T) {
 	}
 }
 
+// TestRunPolicyConfigBuildCompilesMatchers
+// covers run policy config construction of compiles matchers.
 func TestRunPolicyConfigBuildCompilesMatchers(t *testing.T) {
 	t.Parallel()
 
@@ -159,6 +169,8 @@ func TestRunPolicyConfigBuildCompilesMatchers(t *testing.T) {
 	}
 }
 
+// TestRunPolicyConfigBuildSoftUnknownSelectors
+// covers run policy config construction of soft unknown selectors.
 func TestRunPolicyConfigBuildSoftUnknownSelectors(t *testing.T) {
 	t.Parallel()
 
@@ -176,6 +188,8 @@ func TestRunPolicyConfigBuildSoftUnknownSelectors(t *testing.T) {
 	}
 }
 
+// TestRunPolicyConfigBuildRejectsInvalidFailOn
+// covers run policy config construction of rejects invalid fail on.
 func TestRunPolicyConfigBuildRejectsInvalidFailOn(t *testing.T) {
 	t.Parallel()
 
@@ -189,6 +203,7 @@ func TestRunPolicyConfigBuildRejectsInvalidFailOn(t *testing.T) {
 	}
 }
 
+// TestRunPolicyConfigShouldFail covers run policy config should fail behavior.
 func TestRunPolicyConfigShouldFail(t *testing.T) {
 	t.Parallel()
 
@@ -213,6 +228,8 @@ func TestRunPolicyConfigShouldFail(t *testing.T) {
 	}
 }
 
+// TestRunPolicyConfigShouldFailAlwaysIncludesRuleErrors
+// covers run policy config should fail always inclusion of rule errors.
 func TestRunPolicyConfigShouldFailAlwaysIncludesRuleErrors(t *testing.T) {
 	t.Parallel()
 

@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-// TestRunTemplate verifies built-in template export command.
+// TestRunTemplate covers run template behavior.
 func TestRunTemplate(t *testing.T) {
 	t.Parallel()
 
@@ -34,7 +34,7 @@ func TestRunTemplate(t *testing.T) {
 	}
 }
 
-// TestRunTemplateHTML verifies built-in HTML template export command.
+// TestRunTemplateHTML covers run template html behavior.
 func TestRunTemplateHTML(t *testing.T) {
 	t.Parallel()
 

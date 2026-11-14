@@ -20,7 +20,7 @@ import (
 	"testing"
 )
 
-// TestDetectProviderImportPaths verifies discovery of valid provider factories.
+// TestDetectProviderImportPaths covers detect provider import paths behavior.
 func TestDetectProviderImportPaths(t *testing.T) {
 	t.Parallel()
 
@@ -59,6 +59,8 @@ func NewLintProviderWithArgs(int) (Provider, error) { return Provider{}, nil }
 	}
 }
 
+// TestDetectProviderImportPathsChecksCgoFilesAndParseErrors
+// covers detect provider import paths checks for cgo files and parse errors.
 func TestDetectProviderImportPathsChecksCgoFilesAndParseErrors(t *testing.T) {
 	root := t.TempDir()
 	if err := os.WriteFile(
@@ -169,6 +171,8 @@ func TestBuildCollectorProgramQuotesImportsAndUsesFactory(t *testing.T) {
 	}
 }
 
+// TestBuildCollectorProgramQuotesFailureMessage
+// covers construction of collector program quotes failure message.
 func TestBuildCollectorProgramQuotesFailureMessage(t *testing.T) {
 	program, err := BuildCollectorProgram([]string{`example.com/provider"slash\path`}, nil)
 	if err != nil {
@@ -182,7 +186,7 @@ func TestBuildCollectorProgramQuotesFailureMessage(t *testing.T) {
 	}
 }
 
-// TestNormalizeOptionsScopeTokens verifies trimmed, unique, sorted scopes.
+// TestNormalizeOptionsScopeTokens covers normalization of options scope tokens.
 func TestNormalizeOptionsScopeTokens(t *testing.T) {
 	t.Parallel()
 
@@ -199,7 +203,8 @@ func TestNormalizeOptionsScopeTokens(t *testing.T) {
 	}
 }
 
-// TestRunCollectorCancellationCleansGeneratedSource verifies temp cleanup on cancellation.
+// TestRunCollectorCancellationCleansGeneratedSource
+// covers run collector cancellation cleans generated source behavior.
 func TestRunCollectorCancellationCleansGeneratedSource(t *testing.T) {
 	t.Parallel()
 

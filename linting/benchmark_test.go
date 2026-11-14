@@ -106,6 +106,7 @@ func benchmarkMixedPolicyForRules(ruleCount, entryCount int) RunPolicy {
 	return RunPolicy{Entries: entries}
 }
 
+// BenchmarkProfileCompile measures profile compile performance.
 func BenchmarkProfileCompile(b *testing.B) {
 	for _, count := range []int{32, 512, 4096} {
 		b.Run(fmt.Sprintf("rules_%d", count), func(b *testing.B) {
@@ -138,6 +139,7 @@ func BenchmarkProfileCompile(b *testing.B) {
 	}
 }
 
+// BenchmarkPreparedDiagnostics measures prepared diagnostics performance.
 func BenchmarkPreparedDiagnostics(b *testing.B) {
 	for _, ruleCount := range []int{32, 512, 4096} {
 		for _, findingCount := range []int{0, 1, 3, 32, 512} {
@@ -186,6 +188,7 @@ func BenchmarkPreparedDiagnostics(b *testing.B) {
 	}
 }
 
+// BenchmarkProfileManyTargets measures profile many targets performance.
 func BenchmarkProfileManyTargets(b *testing.B) {
 	engine := benchmarkEngineWithRules(b, 4096, 16, false)
 
@@ -217,6 +220,7 @@ func BenchmarkProfileManyTargets(b *testing.B) {
 	}
 }
 
+// BenchmarkExecutableRules measures executable rules performance.
 func BenchmarkExecutableRules(b *testing.B) {
 	for _, count := range []int{16, 128} {
 		b.Run(fmt.Sprintf("rules_%d", count), func(b *testing.B) {
@@ -252,6 +256,7 @@ func BenchmarkExecutableRules(b *testing.B) {
 	}
 }
 
+// BenchmarkPreparedDiagnosticsEndToEnd measures prepared diagnostics end to end performance.
 func BenchmarkPreparedDiagnosticsEndToEnd(b *testing.B) {
 	engine := benchmarkEngineWithRules(b, 32, 16, false)
 
@@ -306,6 +311,7 @@ func BenchmarkPreparedDiagnosticsEndToEnd(b *testing.B) {
 	}
 }
 
+// BenchmarkRuleDecision measures rule decision performance.
 func BenchmarkRuleDecision(b *testing.B) {
 	for _, entryCount := range []int{1, 64, 512} {
 		b.Run(fmt.Sprintf("entries_%d", entryCount), func(b *testing.B) {
@@ -337,6 +343,7 @@ func BenchmarkRuleDecision(b *testing.B) {
 	}
 }
 
+// BenchmarkSuppression measures suppression performance.
 func BenchmarkSuppression(b *testing.B) {
 	engine := benchmarkEngineWithRules(b, 32, 0, false)
 
@@ -384,6 +391,7 @@ func BenchmarkSuppression(b *testing.B) {
 	}
 }
 
+// BenchmarkConcurrentRuns measures concurrent runs performance.
 func BenchmarkConcurrentRuns(b *testing.B) {
 	engine := benchmarkEngineWithRules(b, 512, 16, false)
 
@@ -412,6 +420,7 @@ func BenchmarkConcurrentRuns(b *testing.B) {
 	})
 }
 
+// BenchmarkRegistryExport measures registry export performance.
 func BenchmarkRegistryExport(b *testing.B) {
 	engine := benchmarkEngineWithRules(b, 4096, 0, false)
 	b.ReportAllocs()
@@ -424,6 +433,7 @@ func BenchmarkRegistryExport(b *testing.B) {
 	}
 }
 
+// BenchmarkProviderComposition measures provider composition performance.
 func BenchmarkProviderComposition(b *testing.B) {
 	for _, providerCount := range []int{1, 3} {
 		b.Run(fmt.Sprintf("providers_%d", providerCount), func(b *testing.B) {

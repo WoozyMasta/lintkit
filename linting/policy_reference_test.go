@@ -17,6 +17,8 @@ import (
 // referenceRandom is a deterministic test generator independent of policy code.
 type referenceRandom struct{ state uint64 }
 
+// TestProfileDecisionMatchesSequentialReference
+// covers profile decision matching of sequential reference.
 func TestProfileDecisionMatchesSequentialReference(t *testing.T) {
 	const seed int64 = 0x51A7E
 

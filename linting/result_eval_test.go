@@ -11,6 +11,7 @@ import (
 	"github.com/woozymasta/lintkit/lint"
 )
 
+// TestRunResultSummary covers run result summary behavior.
 func TestRunResultSummary(t *testing.T) {
 	t.Parallel()
 
@@ -61,6 +62,7 @@ func TestRunResultSummary(t *testing.T) {
 	}
 }
 
+// TestRunResultShouldFail covers run result should fail behavior.
 func TestRunResultShouldFail(t *testing.T) {
 	t.Parallel()
 
@@ -89,6 +91,7 @@ func TestRunResultShouldFail(t *testing.T) {
 	}
 }
 
+// TestRunResultShouldFailRuleErrors covers run result should fail rule errors behavior.
 func TestRunResultShouldFailRuleErrors(t *testing.T) {
 	t.Parallel()
 
@@ -117,6 +120,7 @@ func TestRunResultShouldFailRuleErrors(t *testing.T) {
 	}
 }
 
+// TestRunResultShouldFailValidation covers run result should fail validation behavior.
 func TestRunResultShouldFailValidation(t *testing.T) {
 	t.Parallel()
 

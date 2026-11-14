@@ -39,6 +39,7 @@ type cliRunner struct {
 	programName string      // Names the command in parser-generated help.
 }
 
+// init applies valid linker-provided build metadata.
 func init() {
 	if _buildTime == "" {
 		return

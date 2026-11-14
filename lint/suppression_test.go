@@ -6,6 +6,7 @@ package lint
 
 import "testing"
 
+// TestSuppressionSetFunc covers suppression set func behavior.
 func TestSuppressionSetFunc(t *testing.T) {
 	t.Parallel()
 
@@ -49,6 +50,7 @@ func TestSuppressionSetFunc(t *testing.T) {
 	}
 }
 
+// TestSuppressionDecisionFunc covers suppression decision func behavior.
 func TestSuppressionDecisionFunc(t *testing.T) {
 	t.Parallel()
 
@@ -88,6 +90,7 @@ func TestSuppressionDecisionFunc(t *testing.T) {
 	}
 }
 
+// TestNormalizeSuppressionScope covers normalization of suppression scope.
 func TestNormalizeSuppressionScope(t *testing.T) {
 	t.Parallel()
 

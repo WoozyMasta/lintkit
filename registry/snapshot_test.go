@@ -12,6 +12,7 @@ import (
 	"github.com/woozymasta/lintkit/lint"
 )
 
+// TestSnapshotFromProviders covers snapshot from providers behavior.
 func TestSnapshotFromProviders(t *testing.T) {
 	t.Parallel()
 
@@ -29,6 +30,8 @@ func TestSnapshotFromProviders(t *testing.T) {
 	}
 }
 
+// TestSnapshotFromProvidersMergesModuleDocumentationURL
+// covers snapshot from providers merging of module documentation url.
 func TestSnapshotFromProvidersMergesModuleDocumentationURL(t *testing.T) {
 	t.Parallel()
 
@@ -87,6 +90,8 @@ func TestSnapshotFromProvidersMergesModuleDocumentationURL(t *testing.T) {
 	}
 }
 
+// TestSnapshotFromProvidersRejectsNilProvider
+// covers snapshot from providers rejection of nil provider.
 func TestSnapshotFromProvidersRejectsNilProvider(t *testing.T) {
 	t.Parallel()
 

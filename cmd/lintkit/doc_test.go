@@ -15,7 +15,7 @@ import (
 	"github.com/woozymasta/lintkit/lint"
 )
 
-// TestRunDocFromStdinToStdout verifies markdown list rendering from stdin.
+// TestRunDocFromStdinToStdout covers run doc from stdin to stdout behavior.
 func TestRunDocFromStdinToStdout(t *testing.T) {
 	t.Parallel()
 
@@ -58,7 +58,7 @@ func TestRunDocFromStdinToStdout(t *testing.T) {
 	}
 }
 
-// TestRunDocTableTemplate verifies built-in markdown table rendering.
+// TestRunDocTableTemplate covers run doc table template behavior.
 func TestRunDocTableTemplate(t *testing.T) {
 	t.Parallel()
 
@@ -89,7 +89,7 @@ func TestRunDocTableTemplate(t *testing.T) {
 	}
 }
 
-// TestRunDocHTMLTemplate verifies built-in HTML rendering.
+// TestRunDocHTMLTemplate covers run doc html template behavior.
 func TestRunDocHTMLTemplate(t *testing.T) {
 	t.Parallel()
 
@@ -120,7 +120,7 @@ func TestRunDocHTMLTemplate(t *testing.T) {
 	}
 }
 
-// TestRunDocHTMLTemplateRichDescription verifies code/list rich rendering.
+// TestRunDocHTMLTemplateRichDescription covers run doc html template rich description behavior.
 func TestRunDocHTMLTemplateRichDescription(t *testing.T) {
 	t.Parallel()
 
@@ -158,7 +158,7 @@ func TestRunDocHTMLTemplateRichDescription(t *testing.T) {
 	}
 }
 
-// TestRunDocWithJSONExample verifies markdown with embedded JSON example.
+// TestRunDocWithJSONExample covers run doc with json example behavior.
 func TestRunDocWithJSONExample(t *testing.T) {
 	t.Parallel()
 
@@ -186,7 +186,7 @@ func TestRunDocWithJSONExample(t *testing.T) {
 	}
 }
 
-// TestRunDocWithYAMLExample verifies markdown with YAML example.
+// TestRunDocWithYAMLExample covers run doc with yaml example behavior.
 func TestRunDocWithYAMLExample(t *testing.T) {
 	t.Parallel()
 
@@ -218,7 +218,7 @@ func TestRunDocWithYAMLExample(t *testing.T) {
 	}
 }
 
-// TestRunDocCustomTemplate verifies external markdown template rendering.
+// TestRunDocCustomTemplate covers run doc custom template behavior.
 func TestRunDocCustomTemplate(t *testing.T) {
 	t.Parallel()
 
@@ -255,7 +255,7 @@ func TestRunDocCustomTemplate(t *testing.T) {
 	}
 }
 
-// TestRunDocTOCAlways verifies TOC rendering when enabled explicitly.
+// TestRunDocTOCAlways covers run doc toc always behavior.
 func TestRunDocTOCAlways(t *testing.T) {
 	t.Parallel()
 
@@ -283,7 +283,7 @@ func TestRunDocTOCAlways(t *testing.T) {
 	}
 }
 
-// TestRunDocAnchorWarnings verifies warnings for overlapping anchor fragments.
+// TestRunDocAnchorWarnings covers run doc anchor warnings behavior.
 func TestRunDocAnchorWarnings(t *testing.T) {
 	t.Parallel()
 
@@ -328,7 +328,7 @@ func TestRunDocAnchorWarnings(t *testing.T) {
 	}
 }
 
-// TestRunDocModuleMetadata verifies module name/description output.
+// TestRunDocModuleMetadata covers run doc module metadata behavior.
 func TestRunDocModuleMetadata(t *testing.T) {
 	t.Parallel()
 
@@ -405,7 +405,7 @@ func TestRunDocModuleMetadata(t *testing.T) {
 	}
 }
 
-// TestRunDocWrap verifies wrap width handling for description fields.
+// TestRunDocWrap covers run doc wrap behavior.
 func TestRunDocWrap(t *testing.T) {
 	t.Parallel()
 
@@ -445,7 +445,7 @@ func TestRunDocWrap(t *testing.T) {
 	}
 }
 
-// TestRunDocWriteAndCheck verifies doc write and --check flow.
+// TestRunDocWriteAndCheck covers run doc write and checks for.
 func TestRunDocWriteAndCheck(t *testing.T) {
 	t.Parallel()
 

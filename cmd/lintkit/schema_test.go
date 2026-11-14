@@ -16,7 +16,7 @@ import (
 	"github.com/woozymasta/lintkit/linting"
 )
 
-// TestRunSchemaDefaultSelectorAll verifies default selector enum injection.
+// TestRunSchemaDefaultSelectorAll covers run schema default selector all behavior.
 func TestRunSchemaDefaultSelectorAll(t *testing.T) {
 	t.Parallel()
 
@@ -51,7 +51,7 @@ func TestRunSchemaDefaultSelectorAll(t *testing.T) {
 	}
 }
 
-// TestRunSchemaSelectorNonePriority verifies none mode priority over all.
+// TestRunSchemaSelectorNonePriority covers run schema selector none priority behavior.
 func TestRunSchemaSelectorNonePriority(t *testing.T) {
 	t.Parallel()
 
@@ -74,7 +74,8 @@ func TestRunSchemaSelectorNonePriority(t *testing.T) {
 	}
 }
 
-// TestRunSchemaSelectorExplicitAllEquivalence verifies module+id+code equals all.
+// TestRunSchemaSelectorExplicitAllEquivalence
+// covers run schema selector explicit all equivalence behavior.
 func TestRunSchemaSelectorExplicitAllEquivalence(t *testing.T) {
 	t.Parallel()
 

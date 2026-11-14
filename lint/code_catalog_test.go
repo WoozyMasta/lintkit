@@ -9,6 +9,7 @@ import (
 	"testing"
 )
 
+// TestApplyAndRebaseCodePrefix covers application of and rebase code prefix.
 func TestApplyAndRebaseCodePrefix(t *testing.T) {
 	t.Parallel()
 
@@ -29,6 +30,7 @@ func TestApplyAndRebaseCodePrefix(t *testing.T) {
 	}
 }
 
+// TestParsePublicCode covers parsing of public code.
 func TestParsePublicCode(t *testing.T) {
 	t.Parallel()
 
@@ -53,6 +55,7 @@ func TestParsePublicCode(t *testing.T) {
 	}
 }
 
+// TestSeverityHelpers covers severity helpers behavior.
 func TestSeverityHelpers(t *testing.T) {
 	t.Parallel()
 
@@ -69,6 +72,7 @@ func TestSeverityHelpers(t *testing.T) {
 	}
 }
 
+// TestValidateCodePrefix covers validation of code prefix.
 func TestValidateCodePrefix(t *testing.T) {
 	t.Parallel()
 
@@ -86,6 +90,7 @@ func TestValidateCodePrefix(t *testing.T) {
 	}
 }
 
+// TestNewCodeCatalogRejectsInvalidPrefix covers new code catalog rejection of invalid prefix.
 func TestNewCodeCatalogRejectsInvalidPrefix(t *testing.T) {
 	t.Parallel()
 
@@ -98,6 +103,7 @@ func TestNewCodeCatalogRejectsInvalidPrefix(t *testing.T) {
 	}
 }
 
+// TestNewCodeCatalogRejectsZeroCode covers new code catalog rejection of zero code.
 func TestNewCodeCatalogRejectsZeroCode(t *testing.T) {
 	t.Parallel()
 
@@ -112,6 +118,7 @@ func TestNewCodeCatalogRejectsZeroCode(t *testing.T) {
 	}
 }
 
+// TestNewCodeCatalogRejectsDuplicateCode covers new code catalog rejection of duplicate code.
 func TestNewCodeCatalogRejectsDuplicateCode(t *testing.T) {
 	t.Parallel()
 
@@ -130,6 +137,7 @@ func TestNewCodeCatalogRejectsDuplicateCode(t *testing.T) {
 	}
 }
 
+// TestCodeCatalogByCodeAndCopy covers code catalog by code and copy behavior.
 func TestCodeCatalogByCodeAndCopy(t *testing.T) {
 	catalog, err := NewCodeCatalog(CodeCatalogConfig{
 		Module:     "alpha",
@@ -170,6 +178,7 @@ func TestCodeCatalogByCodeAndCopy(t *testing.T) {
 	}
 }
 
+// TestCodeCatalogPropagatesReferences covers code catalog propagation of references.
 func TestCodeCatalogPropagatesReferences(t *testing.T) {
 	t.Parallel()
 
@@ -236,6 +245,7 @@ func TestCodeCatalogPropagatesReferences(t *testing.T) {
 	}
 }
 
+// TestCodeCatalogWithPrefixExportsPrefixedCodes covers code catalog with prefix export of prefixed codes.
 func TestCodeCatalogWithPrefixExportsPrefixedCodes(t *testing.T) {
 	t.Parallel()
 
@@ -267,6 +277,7 @@ func TestCodeCatalogWithPrefixExportsPrefixedCodes(t *testing.T) {
 	}
 }
 
+// TestCodeCatalogModuleSpec covers code catalog module spec behavior.
 func TestCodeCatalogModuleSpec(t *testing.T) {
 	t.Parallel()
 
@@ -305,6 +316,7 @@ func TestCodeCatalogModuleSpec(t *testing.T) {
 	}
 }
 
+// TestCodeCatalogRuleID covers code catalog rule id behavior.
 func TestCodeCatalogRuleID(t *testing.T) {
 	catalog, err := NewCodeCatalog(CodeCatalogConfig{
 		Module:     "alpha",
@@ -339,6 +351,8 @@ func TestCodeCatalogRuleID(t *testing.T) {
 	}
 }
 
+// TestCodeCatalogPublicCodeOverridesAndDefaultFileKinds
+// covers code catalog public code overrides and default file kinds behavior.
 func TestCodeCatalogPublicCodeOverridesAndDefaultFileKinds(t *testing.T) {
 	catalog, err := NewCodeCatalog(CodeCatalogConfig{
 		Module:     "parser",
@@ -379,6 +393,8 @@ func TestCodeCatalogPublicCodeOverridesAndDefaultFileKinds(t *testing.T) {
 	}
 }
 
+// TestCodeCatalogRejectsDuplicateFinalPublicCode
+// covers code catalog rejection of duplicate final public code.
 func TestCodeCatalogRejectsDuplicateFinalPublicCode(t *testing.T) {
 	_, err := NewCodeCatalog(
 		CodeCatalogConfig{Module: "parser", CodePrefix: "PARSER"},
@@ -392,6 +408,7 @@ func TestCodeCatalogRejectsDuplicateFinalPublicCode(t *testing.T) {
 	}
 }
 
+// TestCodeCatalogRuleSpec covers code catalog rule spec behavior.
 func TestCodeCatalogRuleSpec(t *testing.T) {
 	spec := WarningCodeSpec(2020, "parse", "rule-2020", "rule 2020")
 	spec.FileKinds = []FileKind{"alpha.cfg", "beta.cfg"}
@@ -450,6 +467,7 @@ func TestCodeCatalogRuleSpec(t *testing.T) {
 	}
 }
 
+// TestCodeCatalogRuleSpecOverride covers code catalog rule spec override behavior.
 func TestCodeCatalogRuleSpecOverride(t *testing.T) {
 	t.Parallel()
 
@@ -480,6 +498,7 @@ func TestCodeCatalogRuleSpecOverride(t *testing.T) {
 	}
 }
 
+// TestCodeCatalogRuleSpecs covers code catalog rule specs behavior.
 func TestCodeCatalogRuleSpecs(t *testing.T) {
 	catalog, err := NewCodeCatalog(CodeCatalogConfig{
 		Module:     "alpha",

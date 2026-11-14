@@ -93,7 +93,7 @@ func TestSnapshotRendersModuleURLAndOrderedReferences(t *testing.T) {
 	}
 }
 
-// TestSampleRuleSelectorsOmitServiceRules verifies policy examples use app rules.
+// TestSampleRuleSelectorsOmitServiceRules covers sample rule selectors omit service rules behavior.
 func TestSampleRuleSelectorsOmitServiceRules(t *testing.T) {
 	t.Parallel()
 

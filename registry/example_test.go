@@ -10,6 +10,7 @@ import (
 	"github.com/woozymasta/lintkit/lint"
 )
 
+// ExampleSnapshotFromProviders demonstrates snapshot from providers usage.
 func ExampleSnapshotFromProviders() {
 	provider := lint.ProviderFunc(func(registrar lint.Registrar) error {
 		if err := registrar.RegisterModule(lint.ModuleSpec{ID: "example"}); err != nil {

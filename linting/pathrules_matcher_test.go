@@ -6,6 +6,7 @@ package linting
 
 import "testing"
 
+// TestCompilePathRulesMatcher covers compile path rules matcher behavior.
 func TestCompilePathRulesMatcher(t *testing.T) {
 	t.Parallel()
 
@@ -33,6 +34,8 @@ func TestCompilePathRulesMatcher(t *testing.T) {
 	}
 }
 
+// TestRunPolicyConfigBuildWithPathRulesCompiler
+// covers run policy config construction of with path rules compiler.
 func TestRunPolicyConfigBuildWithPathRulesCompiler(t *testing.T) {
 	t.Parallel()
 

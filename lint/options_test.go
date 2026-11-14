@@ -10,6 +10,8 @@ import (
 	"testing"
 )
 
+// TestCloneOptionsRejectsOversizedContainersAndCycles
+// covers cloning of options rejects oversized containers and cycles.
 func TestCloneOptionsRejectsOversizedContainersAndCycles(t *testing.T) {
 	if _, err := CloneOptions(make([]any, maxOptionsNodes+1)); !errors.Is(err, ErrInvalidOptions) {
 		t.Fatalf("CloneOptions(oversized list) error=%v, want ErrInvalidOptions", err)

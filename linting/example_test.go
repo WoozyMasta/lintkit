@@ -43,6 +43,7 @@ func (exampleRunner) Check(_ context.Context, rule *lint.RuleContext, emit lint.
 	return nil
 }
 
+// ExamplePreparedRun demonstrates prepared run usage.
 func ExamplePreparedRun() {
 	native, err := lint.NewDiagnosticProvider(
 		lint.CodeCatalogConfig{Module: "example", CodePrefix: "EX"},

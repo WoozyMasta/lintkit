@@ -6,6 +6,7 @@ package lint
 
 import "testing"
 
+// TestBuildRuleID covers construction of rule id.
 func TestBuildRuleID(t *testing.T) {
 	t.Parallel()
 

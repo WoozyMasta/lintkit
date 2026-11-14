@@ -12,6 +12,8 @@ import (
 	"github.com/woozymasta/lintkit/lint"
 )
 
+// TestNewEngineComposesCatalogsAndRunner
+// covers new engine composes catalogs and runner behavior.
 func TestNewEngineComposesCatalogsAndRunner(t *testing.T) {
 	left, err := lint.NewDiagnosticProvider(
 		lint.CodeCatalogConfig{
@@ -66,6 +68,8 @@ func TestNewEngineComposesCatalogsAndRunner(t *testing.T) {
 	}
 }
 
+// TestNewEngineRejectsDuplicateIdentityAtomically
+// covers new engine rejection of duplicate identity atomically.
 func TestNewEngineRejectsDuplicateIdentityAtomically(t *testing.T) {
 	one := lint.ProviderFunc(func(registrar lint.Registrar) error {
 		return registrar.RegisterDiagnostics(lint.RuleSpec{
@@ -94,6 +98,8 @@ func TestNewEngineRejectsDuplicateIdentityAtomically(t *testing.T) {
 	}
 }
 
+// TestNewEngineRejectsTypedNilAndClosesRegistrar
+// covers new engine rejection of typed nil and closes registrar.
 func TestNewEngineRejectsTypedNilAndClosesRegistrar(t *testing.T) {
 	var nilProvider *apiNilProvider
 
@@ -118,6 +124,7 @@ func TestNewEngineRejectsTypedNilAndClosesRegistrar(t *testing.T) {
 	}
 }
 
+// TestNewEngineRejectsTypedNilRunner covers new engine rejection of typed nil runner.
 func TestNewEngineRejectsTypedNilRunner(t *testing.T) {
 	var runner *apiPointerRunner
 
@@ -130,6 +137,8 @@ func TestNewEngineRejectsTypedNilRunner(t *testing.T) {
 	}
 }
 
+// TestNewEngineMergesModuleMetadataAndRejectsConflict
+// covers new engine merging of module metadata and rejects conflict.
 func TestNewEngineMergesModuleMetadataAndRejectsConflict(t *testing.T) {
 	first := lint.ProviderFunc(func(registrar lint.Registrar) error {
 		if err := registrar.RegisterModule(lint.ModuleSpec{ID: "module", Name: "Module"}); err != nil {

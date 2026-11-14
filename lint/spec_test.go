@@ -9,6 +9,8 @@ import (
 	"testing"
 )
 
+// TestCloneRuleSpecNormalizesAndDetachesReferences
+// covers cloning of rule spec normalizes and detaches references.
 func TestCloneRuleSpecNormalizesAndDetachesReferences(t *testing.T) {
 	t.Parallel()
 
@@ -48,6 +50,8 @@ func TestCloneRuleSpecNormalizesAndDetachesReferences(t *testing.T) {
 	}
 }
 
+// TestCloneRuleSpecAllowsEmptyAndUnscopedReferences
+// covers cloning of rule spec allows empty and unscoped references.
 func TestCloneRuleSpecAllowsEmptyAndUnscopedReferences(t *testing.T) {
 	t.Parallel()
 
@@ -69,6 +73,8 @@ func TestCloneRuleSpecAllowsEmptyAndUnscopedReferences(t *testing.T) {
 	}
 }
 
+// TestCloneRuleSpecRejectsInvalidReferences
+// covers cloning of rule spec rejects invalid references.
 func TestCloneRuleSpecRejectsInvalidReferences(t *testing.T) {
 	t.Parallel()
 
@@ -91,6 +97,8 @@ func TestCloneRuleSpecRejectsInvalidReferences(t *testing.T) {
 	}
 }
 
+// TestNormalizeCodeCatalogConfigModuleDocumentationURL
+// covers normalization of code catalog config module documentation url.
 func TestNormalizeCodeCatalogConfigModuleDocumentationURL(t *testing.T) {
 	t.Parallel()
 
@@ -117,6 +125,8 @@ func TestNormalizeCodeCatalogConfigModuleDocumentationURL(t *testing.T) {
 	}
 }
 
+// TestCodeCatalogAllowsScopedRulesWithoutDescription
+// covers code catalog support for scoped rules without description.
 func TestCodeCatalogAllowsScopedRulesWithoutDescription(t *testing.T) {
 	t.Parallel()
 

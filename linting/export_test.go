@@ -11,6 +11,7 @@ import (
 	"github.com/woozymasta/lintkit/lint"
 )
 
+// TestRegistryExportJSON covers registry export json behavior.
 func TestRegistryExportJSON(t *testing.T) {
 	t.Parallel()
 

@@ -17,7 +17,7 @@ import (
 	"github.com/woozymasta/lintkit/linting"
 )
 
-// TestReadSnapshotYAMLFromStdin verifies YAML decoding from stdin.
+// TestReadSnapshotYAMLFromStdin covers read snapshot yaml from stdin behavior.
 func TestReadSnapshotYAMLFromStdin(t *testing.T) {
 	t.Parallel()
 
@@ -40,7 +40,7 @@ func TestReadSnapshotYAMLFromStdin(t *testing.T) {
 	}
 }
 
-// TestReadSnapshotEmptyStdinError verifies the caller-supplied empty-input error.
+// TestReadSnapshotEmptyStdinError covers read snapshot empty stdin error behavior.
 func TestReadSnapshotEmptyStdinError(t *testing.T) {
 	t.Parallel()
 

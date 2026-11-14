@@ -6,6 +6,7 @@ package lint
 
 import "testing"
 
+// TestIndexByCode covers index by code behavior.
 func TestIndexByCode(t *testing.T) {
 	items := []struct {
 		Code int
