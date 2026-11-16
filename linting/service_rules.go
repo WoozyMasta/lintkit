@@ -123,12 +123,12 @@ func AppendServiceRules(snapshot lint.RegistrySnapshot) (lint.RegistrySnapshot, 
 	seenServiceRules := make(map[string]struct{}, len(rules))
 
 	for index := range snapshot.Rules {
-		spec := snapshot.Rules[index]
+		spec := &snapshot.Rules[index]
 		id := strings.TrimSpace(spec.ID)
 
 		if isReservedServiceRule(spec) {
 			canonical, exists := canonicalRules[id]
-			if !exists || !reflect.DeepEqual(spec, canonical) {
+			if !exists || !reflect.DeepEqual(*spec, canonical) {
 				return lint.RegistrySnapshot{}, fmt.Errorf("%w: rule %q", ErrReservedServiceIdentity, id)
 			}
 
@@ -140,7 +140,7 @@ func AppendServiceRules(snapshot lint.RegistrySnapshot) (lint.RegistrySnapshot, 
 		}
 
 		if id != "" {
-			knownRules[id] = spec
+			knownRules[id] = *spec
 		}
 	}
 

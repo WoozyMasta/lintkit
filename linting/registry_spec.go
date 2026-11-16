@@ -13,13 +13,13 @@ import (
 )
 
 // normalizeRuleSpec validates and normalizes one rule metadata descriptor.
-func normalizeRuleSpec(spec lint.RuleSpec) (lint.RuleSpec, error) {
-	out, err := lint.CloneRuleSpec(spec)
+func normalizeRuleSpec(spec *lint.RuleSpec) (lint.RuleSpec, error) {
+	out, err := lint.CloneRuleSpec(*spec)
 	if err != nil {
 		return lint.RuleSpec{}, fmt.Errorf("%w: %w", ErrInvalidRuleSpec, err)
 	}
 
-	if out.Module == serviceRulesModuleID || isReservedServiceRule(out) {
+	if out.Module == serviceRulesModuleID || isReservedServiceRule(&out) {
 		return lint.RuleSpec{}, fmt.Errorf("%w: rule %q", ErrReservedServiceIdentity, out.ID)
 	}
 
@@ -57,7 +57,7 @@ func normalizeModuleSpec(spec lint.ModuleSpec) (lint.ModuleSpec, error) {
 }
 
 // isReservedServiceRule reports identities reserved for built-in policy diagnostics.
-func isReservedServiceRule(spec lint.RuleSpec) bool {
+func isReservedServiceRule(spec *lint.RuleSpec) bool {
 	if spec.Module == serviceRulesModuleID || strings.HasPrefix(spec.ID, serviceRulesModuleID+".") {
 		return true
 	}

@@ -47,7 +47,7 @@ func TestEngineCompileUsesOneOrderedPolicy(t *testing.T) {
 	}
 
 	options["first"] = "mutated"
-	decision := profile.policy.resolve(spec, "file.cfg", false, nil)
+	decision := profile.policy.resolve(&spec, "file.cfg", false, nil)
 
 	if decision.Enabled {
 		t.Fatal("decision.Enabled=true, want false")

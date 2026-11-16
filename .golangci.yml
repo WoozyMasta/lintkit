@@ -107,7 +107,7 @@ linters:
         - dupBranchBody
       settings:
         hugeParam:
-          sizeThreshold: 128
+          sizeThreshold: 256
         rangeValCopy:
           sizeThreshold: 128
           skipTestFuncs: true

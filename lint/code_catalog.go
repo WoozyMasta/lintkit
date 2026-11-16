@@ -90,7 +90,7 @@ func NewCodeCatalog(
 	seenCodes := make(map[string]struct{}, len(copiedSpecs))
 
 	for index := range copiedSpecs {
-		rule, err := codeSpecToRule(normalizedConfig, copiedSpecs[index])
+		rule, err := codeSpecToRule(normalizedConfig, &copiedSpecs[index])
 		if err != nil {
 			return CodeCatalog{}, fmt.Errorf("spec[%d]: %w", index, err)
 		}
@@ -158,7 +158,7 @@ func (catalog CodeCatalog) ByCode(code Code) (CodeSpec, bool) {
 		return CodeSpec{}, false
 	}
 
-	spec, err := cloneOneCodeSpec(spec)
+	spec, err := cloneOneCodeSpec(&spec)
 
 	return spec, err == nil
 }

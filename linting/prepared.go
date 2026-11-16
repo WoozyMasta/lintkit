@@ -166,17 +166,17 @@ func (plan *PreparedRun) Run(ctx context.Context, input RunInput) (RunResult, er
 	}
 
 	preparedFindings := make([]lint.Diagnostic, len(input.Findings))
-	for index, finding := range input.Findings {
+	for index := range input.Findings {
 		if err := ctx.Err(); err != nil {
 			return RunResult{}, err
 		}
 
-		normalized, err := plan.validateFinding(finding)
-		if err != nil {
+		preparedFindings[index] = input.Findings[index]
+		cloneFindingSlices(&preparedFindings[index])
+
+		if err := plan.validateFinding(&preparedFindings[index]); err != nil {
 			return RunResult{}, fmt.Errorf("findings[%d]: %w", index, err)
 		}
-
-		preparedFindings[index] = normalized
 	}
 
 	result := RunResult{Diagnostics: preparedFindings[:0]}
@@ -185,7 +185,9 @@ func (plan *PreparedRun) Run(ctx context.Context, input RunInput) (RunResult, er
 	}
 
 	if plan.pathEnabled {
-		for _, finding := range preparedFindings {
+		for index := range preparedFindings {
+			finding := &preparedFindings[index]
+
 			if err := ctx.Err(); err != nil {
 				return RunResult{}, err
 			}
@@ -208,7 +210,7 @@ func (plan *PreparedRun) Run(ctx context.Context, input RunInput) (RunResult, er
 				continue
 			}
 
-			finding = applyFindingSeverity(finding, *spec, decision.SeverityOverride)
+			applyFindingSeverity(finding, spec, decision.SeverityOverride)
 			plan.appendFinding(&result, finding)
 		}
 	}
@@ -329,7 +331,7 @@ func (plan *PreparedRun) resolveDecision(ctx context.Context, ruleID string) (Ru
 	}
 
 	decision := plan.profile.policy.resolve(
-		*spec, plan.target.Path, plan.target.IsDir, plan.matcherResults,
+		spec, plan.target.Path, plan.target.IsDir, plan.matcherResults,
 	)
 	if !plan.pathEnabled {
 		decision.Enabled = false
@@ -360,25 +362,24 @@ func detachRuleDecision(decision RuleDecision) (RuleDecision, error) {
 }
 
 // validateFinding checks metadata-only identity and normalizes primary location.
-func (plan *PreparedRun) validateFinding(finding lint.Diagnostic) (lint.Diagnostic, error) {
-	finding = cloneFindingSlices(finding)
+func (plan *PreparedRun) validateFinding(finding *lint.Diagnostic) error {
 	id := strings.TrimSpace(finding.RuleID)
 
 	if id == "" {
-		return lint.Diagnostic{}, fmt.Errorf("%w: rule id is empty", ErrInvalidDiagnosticIdentity)
+		return fmt.Errorf("%w: rule id is empty", ErrInvalidDiagnosticIdentity)
 	}
 
 	spec := plan.profile.engine.ruleByID[id]
 	if spec == nil {
-		return lint.Diagnostic{}, fmt.Errorf("%w: unknown rule %q", ErrInvalidDiagnosticIdentity, id)
+		return fmt.Errorf("%w: unknown rule %q", ErrInvalidDiagnosticIdentity, id)
 	}
 
 	if _, executable := plan.profile.engine.runners[id]; executable {
-		return lint.Diagnostic{}, fmt.Errorf("%w: %q is runner-backed", ErrInvalidDiagnosticIdentity, id)
+		return fmt.Errorf("%w: %q is runner-backed", ErrInvalidDiagnosticIdentity, id)
 	}
 
 	if finding.Code != "" && finding.Code != spec.Code {
-		return lint.Diagnostic{}, fmt.Errorf(
+		return fmt.Errorf(
 			"%w: rule %q has code %q, want %q",
 			ErrInvalidDiagnosticIdentity,
 			id,
@@ -388,7 +389,7 @@ func (plan *PreparedRun) validateFinding(finding lint.Diagnostic) (lint.Diagnost
 	}
 
 	if finding.Severity != "" && !isSupportedSeverity(finding.Severity) {
-		return lint.Diagnostic{}, fmt.Errorf("%w: invalid severity %q", ErrInvalidFinding, finding.Severity)
+		return fmt.Errorf("%w: invalid severity %q", ErrInvalidFinding, finding.Severity)
 	}
 
 	if finding.Message == "" {
@@ -396,7 +397,7 @@ func (plan *PreparedRun) validateFinding(finding lint.Diagnostic) (lint.Diagnost
 	}
 
 	if finding.Message == "" {
-		return lint.Diagnostic{}, fmt.Errorf("%w: message is empty", ErrInvalidFinding)
+		return fmt.Errorf("%w: message is empty", ErrInvalidFinding)
 	}
 
 	finding.RuleID = id
@@ -406,7 +407,7 @@ func (plan *PreparedRun) validateFinding(finding lint.Diagnostic) (lint.Diagnost
 }
 
 // validateDiagnosticShape validates optional metadata and source ranges.
-func validateDiagnosticShape(finding lint.Diagnostic) error {
+func validateDiagnosticShape(finding *lint.Diagnostic) error {
 	if err := validatePosition(finding.Start); err != nil {
 		return err
 	}
@@ -457,9 +458,9 @@ func validateDiagnosticShape(finding lint.Diagnostic) error {
 }
 
 // normalizeFindingLocation validates and normalizes primary and related paths.
-func normalizeFindingLocation(finding lint.Diagnostic, targetPath string) (lint.Diagnostic, error) {
+func normalizeFindingLocation(finding *lint.Diagnostic, targetPath string) error {
 	if err := validateDiagnosticShape(finding); err != nil {
-		return lint.Diagnostic{}, err
+		return err
 	}
 
 	path := finding.Path
@@ -477,7 +478,7 @@ func normalizeFindingLocation(finding lint.Diagnostic, targetPath string) (lint.
 
 	for _, posPath := range []string{finding.Start.File, finding.End.File} {
 		if posPath != "" && posPath != path {
-			return lint.Diagnostic{}, fmt.Errorf("%w: conflicting primary paths", ErrInvalidFinding)
+			return fmt.Errorf("%w: conflicting primary paths", ErrInvalidFinding)
 		}
 	}
 
@@ -496,7 +497,7 @@ func normalizeFindingLocation(finding lint.Diagnostic, targetPath string) (lint.
 
 	normalizeRelatedLocations(finding.RelatedLocations, path)
 
-	return finding, nil
+	return nil
 }
 
 // rangePrecedes reports whether comparable nonzero coordinates are reversed.
@@ -538,11 +539,9 @@ func isZeroPosition(position lint.Position) bool {
 }
 
 // cloneFindingSlices detaches optional slice metadata from borrowed input.
-func cloneFindingSlices(finding lint.Diagnostic) lint.Diagnostic {
+func cloneFindingSlices(finding *lint.Diagnostic) {
 	finding.Tags = append([]lint.DiagnosticTag(nil), finding.Tags...)
 	finding.RelatedLocations = append([]lint.RelatedLocation(nil), finding.RelatedLocations...)
-
-	return finding
 }
 
 // normalizeRelatedLocations fills absent secondary paths from the target.
@@ -576,15 +575,15 @@ func normalizeRelatedLocations(locations []lint.RelatedLocation, targetPath stri
 }
 
 // applyFindingSeverity chooses policy, native, registered, then warning severity.
-func applyFindingSeverity(finding lint.Diagnostic, spec lint.RuleSpec, override *lint.Severity) lint.Diagnostic {
+func applyFindingSeverity(finding *lint.Diagnostic, spec *lint.RuleSpec, override *lint.Severity) {
 	if override != nil {
 		finding.Severity = *override
 
-		return finding
+		return
 	}
 
 	if finding.Severity != "" {
-		return finding
+		return
 	}
 
 	if spec.DefaultSeverity != "" {
@@ -592,12 +591,10 @@ func applyFindingSeverity(finding lint.Diagnostic, spec lint.RuleSpec, override 
 	} else {
 		finding.Severity = lint.SeverityWarning
 	}
-
-	return finding
 }
 
 // appendFinding applies suppression and stores one normalized finding.
-func (plan *PreparedRun) appendFinding(result *RunResult, finding lint.Diagnostic) {
+func (plan *PreparedRun) appendFinding(result *RunResult, finding *lint.Diagnostic) {
 	decision := suppressionDecision(plan.options.Suppressions, finding)
 	if decision.Suppressed {
 		result.Suppressed = append(result.Suppressed, newSuppressionHit(finding, decision))
@@ -605,7 +602,7 @@ func (plan *PreparedRun) appendFinding(result *RunResult, finding lint.Diagnosti
 		return
 	}
 
-	result.Diagnostics = append(result.Diagnostics, finding)
+	result.Diagnostics = append(result.Diagnostics, *finding)
 }
 
 // emit validates and normalizes a finding emitted by the active runner.
@@ -645,29 +642,29 @@ func (emitter *preparedEmitter) emit(finding lint.Diagnostic) {
 		finding.Message = emitter.spec.Message
 	}
 
-	finding, err := emitter.plan.validateRunnerFinding(finding)
-	if err != nil {
+	cloneFindingSlices(&finding)
+
+	if err := emitter.plan.validateRunnerFinding(&finding); err != nil {
 		emitter.err = err
 
 		return
 	}
 
-	finding = applyFindingSeverity(finding, *emitter.spec, emitter.severityOverride)
-	emitter.plan.appendFinding(emitter.result, finding)
+	applyFindingSeverity(&finding, emitter.spec, emitter.severityOverride)
+	emitter.plan.appendFinding(emitter.result, &finding)
 }
 
 // validateRunnerFinding normalizes a runner finding without metadata-only rules restriction.
-func (plan *PreparedRun) validateRunnerFinding(finding lint.Diagnostic) (lint.Diagnostic, error) {
-	finding = cloneFindingSlices(finding)
+func (plan *PreparedRun) validateRunnerFinding(finding *lint.Diagnostic) error {
 	if finding.Severity != "" && !isSupportedSeverity(finding.Severity) {
-		return lint.Diagnostic{}, fmt.Errorf(
+		return fmt.Errorf(
 			"%w: invalid severity %q",
 			ErrInvalidFinding, finding.Severity,
 		)
 	}
 
 	if finding.Message == "" {
-		return lint.Diagnostic{}, fmt.Errorf(
+		return fmt.Errorf(
 			"%w: message is empty",
 			ErrInvalidFinding,
 		)

@@ -73,7 +73,8 @@ func collectPolicyServiceDiagnostics(policy *RunPolicy, registered []lint.RuleSp
 			})
 		}
 
-		for _, rule := range stats.Deprecated {
+		for index := range stats.Deprecated {
+			rule := &stats.Deprecated[index]
 			out = append(out, lint.Diagnostic{
 				RuleID:   ruleIDPolicyDeprecatedSelector,
 				Code:     codePolicyDeprecatedSelector,
@@ -132,14 +133,15 @@ func settingsCover(earlier RuleSettings, later RuleSettings) bool {
 func evaluatePolicySelector(selector parsedRuleSelector, registered []lint.RuleSpec) policySelectorStats {
 	stats := policySelectorStats{}
 
-	for _, rule := range registered {
+	for index := range registered {
+		rule := &registered[index]
 		if !selectorMatchesRule(selector, rule) {
 			continue
 		}
 
 		stats.Count++
 		if rule.Deprecated {
-			stats.Deprecated = append(stats.Deprecated, rule)
+			stats.Deprecated = append(stats.Deprecated, *rule)
 		}
 	}
 

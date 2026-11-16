@@ -328,18 +328,18 @@
         Codes:
 {{- range $index, $rule := .Rules }}
 {{- if $index }}, {{ end -}}
-        <a href="#{{ anchor (ruleHeading $rule) }}">{{ html (ruleHeading $rule) }}</a>
+        <a href="#{{ anchor (ruleHeading $rule.Code $rule.ID $rule.Message) }}">{{ html (ruleHeading $rule.Code $rule.ID $rule.Message) }}</a>
 {{- end }}
       </p>
 {{- end }}
 {{- range .Rules }}
-      <article class="rule" id="{{ anchor (ruleHeading .) }}">
-        <h4 class="rule-title"><code>{{ html (ruleHeading .) }}</code></h4>
-{{- $message := sentenceCase (messageText .) }}
+      <article class="rule" id="{{ anchor (ruleHeading .Code .ID .Message) }}">
+        <h4 class="rule-title"><code>{{ html (ruleHeading .Code .ID .Message) }}</code></h4>
+{{- $message := sentenceCase (messageText .Message) }}
 {{- if $message }}
         <div class="rule-description rich-text">{{ richText $message }}</div>
 {{- end }}
-{{- $description := descriptionText . }}
+{{- $description := descriptionText .Description }}
 {{- if and $description (ne $description $message) }}
         <div class="rule-description rich-text">{{ richText $description }}</div>
 {{- end }}

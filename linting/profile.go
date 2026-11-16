@@ -82,8 +82,9 @@ func (profile *Profile) Diagnostics() []lint.Diagnostic {
 	}
 
 	diagnostics := make([]lint.Diagnostic, len(profile.policy.Diagnostics))
-	for index, diagnostic := range profile.policy.Diagnostics {
-		diagnostics[index] = cloneFindingSlices(diagnostic)
+	for index := range profile.policy.Diagnostics {
+		diagnostics[index] = profile.policy.Diagnostics[index]
+		cloneFindingSlices(&diagnostics[index])
 	}
 
 	return diagnostics

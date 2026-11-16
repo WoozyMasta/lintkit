@@ -191,19 +191,21 @@ func (engine *Engine) registerRunners(runners ...lint.RuleRunner) error {
 			return fmt.Errorf("%w at index %d", ErrNilRuleRunner, index)
 		}
 
-		spec, err := normalizeRuleSpec(runners[index].RuleSpec())
+		spec := runners[index].RuleSpec()
+
+		normalizedSpec, err := normalizeRuleSpec(&spec)
 		if err != nil {
 			return fmt.Errorf("runner[%d]: %w", index, err)
 		}
 
-		if _, exists := seen[spec.ID]; exists {
-			return fmt.Errorf("%w: %q", ErrDuplicateRuleID, spec.ID)
+		if _, exists := seen[normalizedSpec.ID]; exists {
+			return fmt.Errorf("%w: %q", ErrDuplicateRuleID, normalizedSpec.ID)
 		}
 
-		seen[spec.ID] = struct{}{}
+		seen[normalizedSpec.ID] = struct{}{}
 		normalized = append(normalized, runnerPair{
 			Runner: runners[index],
-			Spec:   spec,
+			Spec:   normalizedSpec,
 		})
 	}
 
@@ -243,7 +245,7 @@ func (engine *Engine) registerDiagnostics(specs ...lint.RuleSpec) error {
 
 	normalized := make([]lint.RuleSpec, len(specs))
 	for index := range specs {
-		item, err := normalizeRuleSpec(specs[index])
+		item, err := normalizeRuleSpec(&specs[index])
 		if err != nil {
 			return fmt.Errorf("diagnostic[%d]: %w", index, err)
 		}
@@ -343,7 +345,7 @@ func (engine *Engine) finalizeRuntimeRunners() {
 // suppressionDecision returns suppression decision for one diagnostic.
 func suppressionDecision(
 	suppressions lint.SuppressionSet,
-	diagnostic lint.Diagnostic,
+	diagnostic *lint.Diagnostic,
 ) lint.SuppressionDecision {
 	if suppressions == nil {
 		return lint.SuppressionDecision{}
@@ -366,7 +368,7 @@ func suppressionDecision(
 
 // newSuppressionHit builds one suppression audit entry from diagnostic.
 func newSuppressionHit(
-	diagnostic lint.Diagnostic,
+	diagnostic *lint.Diagnostic,
 	decision lint.SuppressionDecision,
 ) lint.SuppressionHit {
 	return lint.SuppressionHit{

@@ -67,7 +67,7 @@ func TestRunPolicyConfigBuildNormalizesRules(t *testing.T) {
 		t.Fatalf("compileRunPolicy() error: %v", err)
 	}
 
-	decision := compiled.resolve(spec, "workspace/a/source.cfg", false, nil)
+	decision := compiled.resolve(&spec, "workspace/a/source.cfg", false, nil)
 	if decision.Enabled {
 		t.Fatal("Resolve(normalized rules).Enabled=true, want false")
 	}

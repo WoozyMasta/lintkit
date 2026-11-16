@@ -209,7 +209,7 @@ func cloneCodeSpecs(specs []CodeSpec) ([]CodeSpec, error) {
 
 	out := make([]CodeSpec, len(specs))
 	for index := range specs {
-		cloned, err := cloneOneCodeSpec(specs[index])
+		cloned, err := cloneOneCodeSpec(&specs[index])
 		if err != nil {
 			return nil, fmt.Errorf("spec[%d]: %w", index, err)
 		}
@@ -221,8 +221,8 @@ func cloneCodeSpecs(specs []CodeSpec) ([]CodeSpec, error) {
 }
 
 // cloneOneCodeSpec detaches mutable row data from its caller.
-func cloneOneCodeSpec(spec CodeSpec) (CodeSpec, error) {
-	out := spec
+func cloneOneCodeSpec(spec *CodeSpec) (CodeSpec, error) {
+	out := *spec
 	out.Enabled = cloneBool(spec.Enabled)
 
 	if len(spec.References) > 0 {
@@ -246,7 +246,7 @@ func cloneOneCodeSpec(spec CodeSpec) (CodeSpec, error) {
 }
 
 // codeSpecToRule builds and validates the final rule metadata for one row.
-func codeSpecToRule(config CodeCatalogConfig, spec CodeSpec) (RuleSpec, error) {
+func codeSpecToRule(config CodeCatalogConfig, spec *CodeSpec) (RuleSpec, error) {
 	scope := strings.TrimSpace(spec.Scope)
 
 	name := strings.TrimSpace(spec.Name)

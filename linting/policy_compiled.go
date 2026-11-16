@@ -165,7 +165,7 @@ func (policy *compiledRunPolicy) indexSelector(index int, selector parsedRuleSel
 
 // resolve returns effective rule settings for one rule and target path.
 func (policy *compiledRunPolicy) resolve(
-	rule lint.RuleSpec,
+	rule *lint.RuleSpec,
 	path string,
 	isDir bool,
 	matcherCache map[int]bool,

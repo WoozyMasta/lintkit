@@ -48,19 +48,19 @@ Rule groups for `{{ .ID }}`:
 
 Codes:
 {{- range .Rules }}
-[{{ ruleHeading . }}](#{{ anchor (ruleHeading .) }}),
+[{{ ruleHeading .Code .ID .Message }}](#{{ anchor (ruleHeading .Code .ID .Message) }}),
 {{- end }}
 {{ end }}
 
 {{ range .Rules }}
-#### `{{ ruleHeading . }}`
+#### `{{ ruleHeading .Code .ID .Message }}`
 
-{{ $message := sentenceCase (messageText .) }}
+{{ $message := sentenceCase (messageText .Message) }}
 {{ if $message }}
 {{ wrapText $message $.WrapWidth }}
 
 {{ end }}
-{{ $description := descriptionText . }}
+{{ $description := descriptionText .Description }}
 {{ if and $description (ne $description $message) }}
 {{ blockquote (wrapText $description $.WrapWidth) }}
 

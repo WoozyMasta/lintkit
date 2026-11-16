@@ -105,8 +105,11 @@ func TestSampleRuleSelectorsOmitServiceRules(t *testing.T) {
 		t.Fatalf("service-only sample selectors=%+v, want empty", got)
 	}
 
-	serviceSnapshot.Modules = append(serviceSnapshot.Modules, lint.ModuleSpec{ID: "empty_module"})
-	serviceSnapshot.Modules = append(serviceSnapshot.Modules, lint.ModuleSpec{ID: "module_alpha"})
+	serviceSnapshot.Modules = append(
+		serviceSnapshot.Modules,
+		lint.ModuleSpec{ID: "empty_module"},
+		lint.ModuleSpec{ID: "module_alpha"},
+	)
 	serviceSnapshot.Rules = append(serviceSnapshot.Rules, lint.RuleSpec{
 		ID:      "module_alpha.parse.rule",
 		Module:  "module_alpha",

@@ -262,9 +262,9 @@ func SnapshotAnchorWarnings(
 			addAnchor(scopeAnchor, "scope", module.ID+"/"+scope.ID)
 
 			for ruleIndex := range scope.Rules {
-				rule := scope.Rules[ruleIndex]
+				rule := &scope.Rules[ruleIndex]
 				addAnchor(
-					markdownHeadingAnchor(markdownRuleHeading(rule)),
+					markdownHeadingAnchor(markdownRuleHeading(rule.Code, rule.ID, rule.Message)),
 					"rule",
 					rule.ID,
 				)

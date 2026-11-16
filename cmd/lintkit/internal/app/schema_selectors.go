@@ -66,7 +66,7 @@ func collectAllSelectorEnum(snapshot lint.RegistrySnapshot) []string {
 	values["*"] = struct{}{}
 
 	for index := range snapshot.Rules {
-		rule := snapshot.Rules[index]
+		rule := &snapshot.Rules[index]
 		if !isSelectablePolicyRule(rule) {
 			continue
 		}
@@ -108,7 +108,7 @@ func collectExplicitSelectorEnum(
 
 	if modes["module"] {
 		for index := range snapshot.Rules {
-			rule := snapshot.Rules[index]
+			rule := &snapshot.Rules[index]
 			if !isSelectablePolicyRule(rule) {
 				continue
 			}
@@ -129,7 +129,7 @@ func collectExplicitSelectorEnum(
 
 	if modes["id"] {
 		for index := range snapshot.Rules {
-			rule := snapshot.Rules[index]
+			rule := &snapshot.Rules[index]
 			if !isSelectablePolicyRule(rule) {
 				continue
 			}
@@ -145,7 +145,7 @@ func collectExplicitSelectorEnum(
 
 	if modes["code"] {
 		for index := range snapshot.Rules {
-			rule := snapshot.Rules[index]
+			rule := &snapshot.Rules[index]
 			if !isSelectablePolicyRule(rule) {
 				continue
 			}
@@ -163,7 +163,7 @@ func collectExplicitSelectorEnum(
 }
 
 // isSelectablePolicyRule excludes diagnostics absent from application engines.
-func isSelectablePolicyRule(rule lint.RuleSpec) bool {
+func isSelectablePolicyRule(rule *lint.RuleSpec) bool {
 	serviceModuleID := linting.ServiceModuleSpec().ID
 
 	return rule.Module != serviceModuleID && !strings.HasPrefix(rule.ID, serviceModuleID+".")

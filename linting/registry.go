@@ -56,7 +56,7 @@ func (registry *Registry) Register(spec lint.RuleSpec) error {
 		return ErrNilRegistry
 	}
 
-	normalized, err := normalizeRuleSpec(spec)
+	normalized, err := normalizeRuleSpec(&spec)
 	if err != nil {
 		return err
 	}
@@ -111,7 +111,7 @@ func (registry *Registry) RegisterMany(specs ...lint.RuleSpec) error {
 	seenCodes := make(map[string]string, len(specs))
 
 	for index := range specs {
-		item, err := normalizeRuleSpec(specs[index])
+		item, err := normalizeRuleSpec(&specs[index])
 		if err != nil {
 			return fmt.Errorf("spec[%d]: %w", index, err)
 		}
@@ -252,7 +252,7 @@ func (registry *Registry) Rule(id string) (lint.RuleSpec, bool) {
 		return lint.RuleSpec{}, false
 	}
 
-	return cloneRuleSpec(*spec), true
+	return cloneRuleSpec(spec), true
 }
 
 // Rules returns deterministic sorted copy of all registered rule specs.
@@ -280,7 +280,7 @@ func (registry *Registry) RulesByModule(module string) []lint.RuleSpec {
 			continue
 		}
 
-		out = append(out, cloneRuleSpec(*spec))
+		out = append(out, cloneRuleSpec(spec))
 	}
 
 	sortRuleSpecs(out)
@@ -421,8 +421,8 @@ func (registry *Registry) invalidateCachesLocked() {
 }
 
 // cloneRuleSpec copies an already validated registry rule contract.
-func cloneRuleSpec(spec lint.RuleSpec) lint.RuleSpec {
-	cloned, err := lint.CloneRuleSpec(spec)
+func cloneRuleSpec(spec *lint.RuleSpec) lint.RuleSpec {
+	cloned, err := lint.CloneRuleSpec(*spec)
 	if err != nil {
 		return lint.RuleSpec{}
 	}
@@ -438,7 +438,7 @@ func cloneRuleSpecs(specs []lint.RuleSpec) []lint.RuleSpec {
 
 	out := make([]lint.RuleSpec, len(specs))
 	for index := range specs {
-		out[index] = cloneRuleSpec(specs[index])
+		out[index] = cloneRuleSpec(&specs[index])
 	}
 
 	return out

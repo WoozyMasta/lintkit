@@ -129,13 +129,13 @@ func markdownBlockQuote(value string) string {
 }
 
 // markdownMessageText returns one rule message for docs.
-func markdownMessageText(rule lint.RuleSpec) string {
-	return strings.TrimSpace(normalizeLineEndings(rule.Message))
+func markdownMessageText(message string) string {
+	return strings.TrimSpace(normalizeLineEndings(message))
 }
 
 // markdownDescriptionText returns one detailed rule description for docs.
-func markdownDescriptionText(rule lint.RuleSpec) string {
-	description := normalizeLineEndings(rule.Description)
+func markdownDescriptionText(description string) string {
+	description = normalizeLineEndings(description)
 	if strings.TrimSpace(description) == "" {
 		return ""
 	}
@@ -232,18 +232,18 @@ func markdownHeadingAnchor(value string) string {
 }
 
 // markdownRuleHeading builds concise rule heading label.
-func markdownRuleHeading(rule lint.RuleSpec) string {
-	code := strings.TrimSpace(rule.Code)
+func markdownRuleHeading(code, id, message string) string {
+	code = strings.TrimSpace(code)
 	if code != "" {
 		return code
 	}
 
-	id := strings.TrimSpace(rule.ID)
+	id = strings.TrimSpace(id)
 	if id != "" {
 		return id
 	}
 
-	message := strings.TrimSpace(rule.Message)
+	message = strings.TrimSpace(message)
 	if message != "" {
 		return message
 	}

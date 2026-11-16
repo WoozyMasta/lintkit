@@ -95,7 +95,7 @@ func BoolPtr(value bool) *bool {
 }
 
 // selectorMatchesRule reports whether parsed selector matches one rule.
-func selectorMatchesRule(selector parsedRuleSelector, rule lint.RuleSpec) bool {
+func selectorMatchesRule(selector parsedRuleSelector, rule *lint.RuleSpec) bool {
 	switch selector.kind {
 	case selectorKindAll:
 		return true
