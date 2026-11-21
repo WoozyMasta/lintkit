@@ -108,6 +108,26 @@ func CloneRuleSpec(spec RuleSpec) (RuleSpec, error) {
 	return out, nil
 }
 
+// IsValidRuleID reports whether value is a canonical dot-separated rule ID.
+func IsValidRuleID(value string) bool {
+	if value == "" || strings.HasPrefix(value, ".") || strings.HasSuffix(value, ".") {
+		return false
+	}
+
+	segments := strings.Split(value, ".")
+	if len(segments) < 2 {
+		return false
+	}
+
+	for _, segment := range segments {
+		if strings.TrimSpace(segment) != segment || !isValidScopeToken(segment) {
+			return false
+		}
+	}
+
+	return true
+}
+
 // normalizeReferences trims and validates detached rule reference metadata.
 func normalizeReferences(references []Reference, ruleID string) ([]Reference, error) {
 	if len(references) == 0 {
@@ -154,26 +174,6 @@ func hasControlCharacters(value string) bool {
 	}
 
 	return false
-}
-
-// IsValidRuleID reports whether value is a canonical dot-separated rule ID.
-func IsValidRuleID(value string) bool {
-	if value == "" || strings.HasPrefix(value, ".") || strings.HasSuffix(value, ".") {
-		return false
-	}
-
-	segments := strings.Split(value, ".")
-	if len(segments) < 2 {
-		return false
-	}
-
-	for _, segment := range segments {
-		if strings.TrimSpace(segment) != segment || !isValidScopeToken(segment) {
-			return false
-		}
-	}
-
-	return true
 }
 
 // validRuleIdentifier checks dot-separated identity tokens without case folding.

@@ -12,6 +12,18 @@ import (
 	"github.com/woozymasta/lintkit/lint"
 )
 
+// apiNilProvider is a pointer-only provider used to test typed nil handling.
+type apiNilProvider struct{}
+
+// apiTestRunner is a configurable rule runner for engine tests.
+type apiTestRunner struct {
+	// spec overrides the default test rule when populated.
+	spec lint.RuleSpec
+}
+
+// apiPointerRunner is a pointer-only runner used to test typed nil handling.
+type apiPointerRunner struct{}
+
 // TestNewEngineComposesCatalogsAndRunner
 // covers new engine composes catalogs and runner behavior.
 func TestNewEngineComposesCatalogsAndRunner(t *testing.T) {
@@ -177,22 +189,10 @@ func TestNewEngineMergesModuleMetadataAndRejectsConflict(t *testing.T) {
 	}
 }
 
-// apiNilProvider is a pointer-only provider used to test typed nil handling.
-type apiNilProvider struct{}
-
 // Register is a no-op for the typed nil provider test fixture.
 func (*apiNilProvider) Register(lint.Registrar) error {
 	return nil
 }
-
-// apiTestRunner is a configurable rule runner for engine tests.
-type apiTestRunner struct {
-	// spec overrides the default test rule when populated.
-	spec lint.RuleSpec
-}
-
-// apiPointerRunner is a pointer-only runner used to test typed nil handling.
-type apiPointerRunner struct{}
 
 // RuleSpec returns empty metadata for the typed nil runner test fixture.
 func (*apiPointerRunner) RuleSpec() lint.RuleSpec {

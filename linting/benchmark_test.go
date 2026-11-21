@@ -34,78 +34,6 @@ func (runner benchmarkRunner) Check(_ context.Context, _ *lint.RuleContext, emit
 	return nil
 }
 
-// benchmarkEngineWithRules builds an engine with metadata and executable rules.
-func benchmarkEngineWithRules(b *testing.B, ruleCount, executableCount int, emit bool) *Engine {
-	b.Helper()
-
-	engine := newUnpublishedEngine()
-	specs := make([]lint.RuleSpec, ruleCount)
-
-	for i := range specs {
-		specs[i] = lint.RuleSpec{
-			ID:              fmt.Sprintf("module_bench.rule-%05d", i),
-			Module:          "module_bench",
-			Message:         "benchmark finding",
-			DefaultSeverity: lint.SeverityWarning,
-		}
-	}
-
-	if executableCount > ruleCount {
-		b.Fatalf("executables %d exceed rules %d", executableCount, ruleCount)
-	}
-
-	if err := engine.registerDiagnostics(specs[executableCount:]...); err != nil {
-		b.Fatal(err)
-	}
-
-	runners := make([]lint.RuleRunner, executableCount)
-	for i := range runners {
-		runners[i] = benchmarkRunner{spec: specs[i], emit: emit && i == 0}
-	}
-
-	if err := engine.registerRunners(runners...); err != nil {
-		b.Fatal(err)
-	}
-
-	return engine
-}
-
-// benchmarkPolicyForRules builds exact-rule overrides for benchmark entries.
-func benchmarkPolicyForRules(ruleCount, entryCount int) RunPolicy {
-	entries := make([]PolicyRuleEntry, 0, entryCount)
-	for i := range entryCount {
-		entries = append(entries, PolicyRuleEntry{
-			Selector: fmt.Sprintf("module_bench.rule-%05d", i%ruleCount),
-			Settings: RuleSettings{Severity: lint.SeverityInfo},
-		})
-	}
-
-	return RunPolicy{Entries: entries}
-}
-
-// benchmarkMixedPolicyForRules builds mixed selector shapes for benchmarks.
-func benchmarkMixedPolicyForRules(ruleCount, entryCount int) RunPolicy {
-	entries := make([]PolicyRuleEntry, 0, entryCount)
-	for i := range entryCount {
-		selector := fmt.Sprintf("module_bench.rule-%05d", i%ruleCount)
-
-		switch i % 3 {
-		case 0:
-			selector = "*"
-
-		case 1:
-			selector = "module_bench.*"
-		}
-
-		entries = append(entries, PolicyRuleEntry{
-			Selector: selector,
-			Settings: RuleSettings{Severity: lint.SeverityInfo},
-		})
-	}
-
-	return RunPolicy{Entries: entries}
-}
-
 // BenchmarkProfileCompile measures profile compile performance.
 func BenchmarkProfileCompile(b *testing.B) {
 	for _, count := range []int{32, 512, 4096} {
@@ -466,4 +394,76 @@ func BenchmarkProviderComposition(b *testing.B) {
 			}
 		})
 	}
+}
+
+// benchmarkEngineWithRules builds an engine with metadata and executable rules.
+func benchmarkEngineWithRules(b *testing.B, ruleCount, executableCount int, emit bool) *Engine {
+	b.Helper()
+
+	engine := newUnpublishedEngine()
+	specs := make([]lint.RuleSpec, ruleCount)
+
+	for i := range specs {
+		specs[i] = lint.RuleSpec{
+			ID:              fmt.Sprintf("module_bench.rule-%05d", i),
+			Module:          "module_bench",
+			Message:         "benchmark finding",
+			DefaultSeverity: lint.SeverityWarning,
+		}
+	}
+
+	if executableCount > ruleCount {
+		b.Fatalf("executables %d exceed rules %d", executableCount, ruleCount)
+	}
+
+	if err := engine.registerDiagnostics(specs[executableCount:]...); err != nil {
+		b.Fatal(err)
+	}
+
+	runners := make([]lint.RuleRunner, executableCount)
+	for i := range runners {
+		runners[i] = benchmarkRunner{spec: specs[i], emit: emit && i == 0}
+	}
+
+	if err := engine.registerRunners(runners...); err != nil {
+		b.Fatal(err)
+	}
+
+	return engine
+}
+
+// benchmarkPolicyForRules builds exact-rule overrides for benchmark entries.
+func benchmarkPolicyForRules(ruleCount, entryCount int) RunPolicy {
+	entries := make([]PolicyRuleEntry, 0, entryCount)
+	for i := range entryCount {
+		entries = append(entries, PolicyRuleEntry{
+			Selector: fmt.Sprintf("module_bench.rule-%05d", i%ruleCount),
+			Settings: RuleSettings{Severity: lint.SeverityInfo},
+		})
+	}
+
+	return RunPolicy{Entries: entries}
+}
+
+// benchmarkMixedPolicyForRules builds mixed selector shapes for benchmarks.
+func benchmarkMixedPolicyForRules(ruleCount, entryCount int) RunPolicy {
+	entries := make([]PolicyRuleEntry, 0, entryCount)
+	for i := range entryCount {
+		selector := fmt.Sprintf("module_bench.rule-%05d", i%ruleCount)
+
+		switch i % 3 {
+		case 0:
+			selector = "*"
+
+		case 1:
+			selector = "module_bench.*"
+		}
+
+		entries = append(entries, PolicyRuleEntry{
+			Selector: selector,
+			Settings: RuleSettings{Severity: lint.SeverityInfo},
+		})
+	}
+
+	return RunPolicy{Entries: entries}
 }

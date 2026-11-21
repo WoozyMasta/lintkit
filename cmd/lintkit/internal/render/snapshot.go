@@ -100,20 +100,6 @@ func Snapshot(
 	return []byte(rendered), nil
 }
 
-// resolveMarkdownTemplate loads markdown template from file or built-in style.
-func resolveMarkdownTemplate(name string, filePath string) (string, error) {
-	if strings.TrimSpace(filePath) != "" {
-		payload, err := os.ReadFile(filePath)
-		if err != nil {
-			return "", fmt.Errorf("read template file %q: %w", filePath, err)
-		}
-
-		return string(payload), nil
-	}
-
-	return BuiltinTemplate(name)
-}
-
 // BuiltinTemplate returns one built-in markdown template by name.
 func BuiltinTemplate(name string) (string, error) {
 	switch strings.ToLower(strings.TrimSpace(name)) {
@@ -128,100 +114,6 @@ func BuiltinTemplate(name string) (string, error) {
 
 	default:
 		return "", fmt.Errorf("unsupported markdown template %q", name)
-	}
-}
-
-// buildMarkdownView converts snapshot rules to deterministic markdown view.
-func buildMarkdownView(
-	snapshot lint.RegistrySnapshot,
-	wrapWidth int,
-	tocMode string,
-) View {
-	ordered := OrderedSnapshot(snapshot)
-
-	moduleSpecs := make([]lint.ModuleSpec, len(ordered.Modules))
-	copy(moduleSpecs, ordered.Modules)
-
-	moduleByID := make(map[string]lint.ModuleSpec, len(moduleSpecs))
-	for index := range moduleSpecs {
-		moduleID := strings.TrimSpace(moduleSpecs[index].ID)
-		if moduleID == "" {
-			continue
-		}
-
-		moduleByID[moduleID] = moduleSpecs[index]
-	}
-
-	rules := make([]lint.RuleSpec, len(ordered.Rules))
-	copy(rules, ordered.Rules)
-
-	modules := make([]Module, 0, 8)
-	// Ordered rules let each module and scope be appended in one pass.
-	for index := range rules {
-		moduleID := strings.TrimSpace(rules[index].Module)
-		if moduleID == "" {
-			moduleID = "module"
-		}
-
-		scopeID := normalizeScopeID(rules[index].Scope)
-
-		if len(modules) == 0 || modules[len(modules)-1].ID != moduleID {
-			module := Module{
-				ID:   moduleID,
-				Name: moduleID,
-			}
-			if meta, ok := moduleByID[moduleID]; ok {
-				module.Name = strings.TrimSpace(meta.Name)
-				if module.Name == "" {
-					module.Name = moduleID
-				}
-
-				module.Description = strings.TrimSpace(
-					normalizeLineEndings(meta.Description),
-				)
-				module.DocumentationURL = strings.TrimSpace(meta.DocumentationURL)
-			}
-
-			modules = append(modules, module)
-		}
-
-		module := &modules[len(modules)-1]
-		if len(module.Scopes) == 0 || module.Scopes[len(module.Scopes)-1].ID != scopeID {
-			module.Scopes = append(module.Scopes, Scope{
-				ID:     scopeID,
-				Anchor: markdownHeadingAnchor(moduleID + "-" + scopeID),
-			})
-		}
-
-		lastScope := len(module.Scopes) - 1
-		if module.Scopes[lastScope].Description == "" {
-			module.Scopes[lastScope].Description = strings.TrimSpace(
-				normalizeLineEndings(rules[index].ScopeDescription),
-			)
-		}
-
-		module.Scopes[lastScope].Rules = append(module.Scopes[lastScope].Rules, rules[index])
-		module.Scopes[lastScope].RuleCount++
-		module.RuleCount++
-	}
-
-	normalizedTOCMode := normalizeTOCMode(tocMode)
-	showTOC := false
-
-	switch normalizedTOCMode {
-	case "always":
-		showTOC = len(modules) > 0
-
-	case "auto":
-		showTOC = len(modules) > 1
-	}
-
-	return View{
-		Rules:        rules,
-		Modules:      modules,
-		ShowTOC:      showTOC,
-		ShowScopeTOC: normalizedTOCMode != "off",
-		WrapWidth:    normalizeWrapWidth(wrapWidth),
 	}
 }
 
@@ -326,6 +218,114 @@ func OrderedSnapshot(snapshot lint.RegistrySnapshot) lint.RegistrySnapshot {
 	return lint.RegistrySnapshot{
 		Modules: moduleSpecs,
 		Rules:   ruleSpecs,
+	}
+}
+
+// resolveMarkdownTemplate loads markdown template from file or built-in style.
+func resolveMarkdownTemplate(name string, filePath string) (string, error) {
+	if strings.TrimSpace(filePath) != "" {
+		payload, err := os.ReadFile(filePath)
+		if err != nil {
+			return "", fmt.Errorf("read template file %q: %w", filePath, err)
+		}
+
+		return string(payload), nil
+	}
+
+	return BuiltinTemplate(name)
+}
+
+// buildMarkdownView converts snapshot rules to deterministic markdown view.
+func buildMarkdownView(
+	snapshot lint.RegistrySnapshot,
+	wrapWidth int,
+	tocMode string,
+) View {
+	ordered := OrderedSnapshot(snapshot)
+
+	moduleSpecs := make([]lint.ModuleSpec, len(ordered.Modules))
+	copy(moduleSpecs, ordered.Modules)
+
+	moduleByID := make(map[string]lint.ModuleSpec, len(moduleSpecs))
+	for index := range moduleSpecs {
+		moduleID := strings.TrimSpace(moduleSpecs[index].ID)
+		if moduleID == "" {
+			continue
+		}
+
+		moduleByID[moduleID] = moduleSpecs[index]
+	}
+
+	rules := make([]lint.RuleSpec, len(ordered.Rules))
+	copy(rules, ordered.Rules)
+
+	modules := make([]Module, 0, 8)
+	// Ordered rules let each module and scope be appended in one pass.
+	for index := range rules {
+		moduleID := strings.TrimSpace(rules[index].Module)
+		if moduleID == "" {
+			moduleID = "module"
+		}
+
+		scopeID := normalizeScopeID(rules[index].Scope)
+
+		if len(modules) == 0 || modules[len(modules)-1].ID != moduleID {
+			module := Module{
+				ID:   moduleID,
+				Name: moduleID,
+			}
+			if meta, ok := moduleByID[moduleID]; ok {
+				module.Name = strings.TrimSpace(meta.Name)
+				if module.Name == "" {
+					module.Name = moduleID
+				}
+
+				module.Description = strings.TrimSpace(
+					normalizeLineEndings(meta.Description),
+				)
+				module.DocumentationURL = strings.TrimSpace(meta.DocumentationURL)
+			}
+
+			modules = append(modules, module)
+		}
+
+		module := &modules[len(modules)-1]
+		if len(module.Scopes) == 0 || module.Scopes[len(module.Scopes)-1].ID != scopeID {
+			module.Scopes = append(module.Scopes, Scope{
+				ID:     scopeID,
+				Anchor: markdownHeadingAnchor(moduleID + "-" + scopeID),
+			})
+		}
+
+		lastScope := len(module.Scopes) - 1
+		if module.Scopes[lastScope].Description == "" {
+			module.Scopes[lastScope].Description = strings.TrimSpace(
+				normalizeLineEndings(rules[index].ScopeDescription),
+			)
+		}
+
+		module.Scopes[lastScope].Rules = append(module.Scopes[lastScope].Rules, rules[index])
+		module.Scopes[lastScope].RuleCount++
+		module.RuleCount++
+	}
+
+	normalizedTOCMode := normalizeTOCMode(tocMode)
+	showTOC := false
+
+	switch normalizedTOCMode {
+	case "always":
+		showTOC = len(modules) > 0
+
+	case "auto":
+		showTOC = len(modules) > 1
+	}
+
+	return View{
+		Rules:        rules,
+		Modules:      modules,
+		ShowTOC:      showTOC,
+		ShowScopeTOC: normalizedTOCMode != "off",
+		WrapWidth:    normalizeWrapWidth(wrapWidth),
 	}
 }
 

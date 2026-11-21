@@ -77,13 +77,6 @@ func RebaseCodePrefix(prefix string, code string) string {
 	return targetPrefix + digits
 }
 
-// normalizeCodePrefix normalizes one exported code prefix token.
-func normalizeCodePrefix(prefix string) string {
-	value := strings.TrimSpace(prefix)
-
-	return value
-}
-
 // ValidateCodePrefix validates one exported code prefix token.
 func ValidateCodePrefix(prefix string) error {
 	normalized := normalizeCodePrefix(prefix)
@@ -96,6 +89,13 @@ func ValidateCodePrefix(prefix string) error {
 	}
 
 	return nil
+}
+
+// normalizeCodePrefix normalizes one exported code prefix token.
+func normalizeCodePrefix(prefix string) string {
+	value := strings.TrimSpace(prefix)
+
+	return value
 }
 
 // applyCodePrefix applies normalized prefix to normalized code.

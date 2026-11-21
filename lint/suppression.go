@@ -84,6 +84,14 @@ type SuppressionSetFunc func(
 	end Position,
 ) bool
 
+// SuppressionDecisionFunc adapts decision callbacks to SuppressionSet interface.
+type SuppressionDecisionFunc func(
+	ruleID string,
+	path string,
+	start Position,
+	end Position,
+) SuppressionDecision
+
 // DecideSuppression delegates suppression decision to bool callback.
 func (fn SuppressionSetFunc) DecideSuppression(
 	ruleID string,
@@ -105,14 +113,6 @@ func (fn SuppressionSetFunc) DecideSuppression(
 		Scope:      SuppressionScopeLine,
 	}
 }
-
-// SuppressionDecisionFunc adapts decision callbacks to SuppressionSet interface.
-type SuppressionDecisionFunc func(
-	ruleID string,
-	path string,
-	start Position,
-	end Position,
-) SuppressionDecision
 
 // DecideSuppression delegates suppression decision callback.
 func (fn SuppressionDecisionFunc) DecideSuppression(

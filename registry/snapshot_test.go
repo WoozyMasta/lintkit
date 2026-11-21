@@ -12,6 +12,12 @@ import (
 	"github.com/woozymasta/lintkit/lint"
 )
 
+// testProvider registers one test rule with the registry snapshot helper.
+type testProvider struct{}
+
+// testRunner provides stable metadata without producing findings.
+type testRunner struct{}
+
 // TestSnapshotFromProviders covers snapshot from providers behavior.
 func TestSnapshotFromProviders(t *testing.T) {
 	t.Parallel()
@@ -101,9 +107,6 @@ func TestSnapshotFromProvidersRejectsNilProvider(t *testing.T) {
 	}
 }
 
-// testProvider registers one test rule with the registry snapshot helper.
-type testProvider struct{}
-
 // Register contributes test module metadata and its runner.
 func (testProvider) Register(registrar lint.Registrar) error {
 	if err := registrar.RegisterModule(lint.ModuleSpec{ID: "test"}); err != nil {
@@ -112,9 +115,6 @@ func (testProvider) Register(registrar lint.Registrar) error {
 
 	return registrar.RegisterRunners(testRunner{})
 }
-
-// testRunner provides stable metadata without producing findings.
-type testRunner struct{}
 
 // RuleSpec returns the test rule metadata.
 func (testRunner) RuleSpec() lint.RuleSpec {
