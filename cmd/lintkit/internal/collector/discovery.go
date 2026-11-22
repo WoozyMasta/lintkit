@@ -53,6 +53,7 @@ func listDependencyPackages(ctx context.Context, workDir string) ([]listedPackag
 	for {
 		var item listedPackage
 
+		//nolint:musttag // go list JSON keys match the exported field names.
 		if err := decoder.Decode(&item); err != nil {
 			if err == io.EOF {
 				break
