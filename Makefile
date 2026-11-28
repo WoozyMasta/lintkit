@@ -1,6 +1,7 @@
 GO               ?= go
 LINTER           ?= golangci-lint
 ALIGNER          ?= betteralign
+RUMDL            ?= rumdl
 SCHEMADOC        ?= schemadoc
 VULNCHECK        ?= govulncheck
 VULNCHECK_SOFT   ?= 0
@@ -68,7 +69,7 @@ release: clean
 
 .PHONY: check-fast check ci
 
-check-fast: verify tidy vet align-fix lint-fix test
+check-fast: markdown-lint verify tidy vet align-fix lint-fix test
 check: check-fast test-race vulncheck fuzz generate release-notes
 ci: download tools-ci verify tidy-check vulncheck generate-check vet lint align test fuzz
 
@@ -189,6 +190,23 @@ docs-gen:
 
 docs-check: docs-gen
 	git diff --exit-code -- "$(CMD_PKG)/CLI.md"
+
+.PHONY: markdown-lint markdown-fix
+
+define run-rumdl
+	@if command -v $(RUMDL) &>/dev/null; then \
+		$(RUMDL) $(1); \
+	else \
+		echo "WARN: $(RUMDL) not found; skipping markdown lint."; \
+		echo 'WARN: Install it https://github.com/rvben/rumdl'; \
+	fi
+endef
+
+markdown-lint:
+	$(call run-rumdl,check)
+
+markdown-fix:
+	$(call run-rumdl,check --fix)
 
 .PHONY: release-notes
 
