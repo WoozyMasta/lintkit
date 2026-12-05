@@ -29,6 +29,7 @@ func IsSupportedSeverity(value Severity) bool {
 	switch value {
 	case SeverityError, SeverityWarning, SeverityInfo, SeverityNotice:
 		return true
+
 	default:
 		return false
 	}
@@ -39,12 +40,16 @@ func SeverityRank(value Severity) int {
 	switch value {
 	case SeverityError:
 		return 4
+
 	case SeverityWarning:
 		return 3
+
 	case SeverityInfo:
 		return 2
+
 	case SeverityNotice:
 		return 1
+
 	default:
 		return 0
 	}

@@ -35,20 +35,36 @@ type compiledRuleEntry struct {
 }
 
 // PathEnabled reports whether policy allows lint run for one path.
-func (policy *compiledRunPolicy) PathEnabled(path string, isDir bool) bool {
+func (policy *compiledRunPolicy) PathEnabled(path string, isDir bool) (bool, error) {
 	if policy == nil {
-		return true
+		return true, nil
 	}
 
 	if policy.Enabled != nil && !*policy.Enabled {
-		return false
+		return false, nil
 	}
 
-	if policy.Include != nil && !policy.Include.Match(path, isDir) {
-		return false
+	if policy.Include != nil {
+		included, err := policy.Include.Match(path, isDir)
+		if err != nil {
+			return false, fmt.Errorf("match include path policy: %w", err)
+		}
+
+		if !included {
+			return false, nil
+		}
 	}
 
-	return policy.Exclude == nil || !policy.Exclude.Match(path, isDir)
+	if policy.Exclude == nil {
+		return true, nil
+	}
+
+	excluded, err := policy.Exclude.Match(path, isDir)
+	if err != nil {
+		return false, fmt.Errorf("match exclude path policy: %w", err)
+	}
+
+	return !excluded, nil
 }
 
 // compileRunPolicy validates and compiles one ordered policy.
@@ -169,7 +185,7 @@ func (policy *compiledRunPolicy) resolve(
 	path string,
 	isDir bool,
 	matcherCache map[int]bool,
-) RuleDecision {
+) (RuleDecision, error) {
 	decision := RuleDecision{
 		Enabled:         true,
 		DefaultSeverity: rule.DefaultSeverity,
@@ -185,13 +201,13 @@ func (policy *compiledRunPolicy) resolve(
 	}
 
 	if policy == nil {
-		return decision
+		return decision, nil
 	}
 
 	if policy.Enabled != nil && !*policy.Enabled {
 		decision.Enabled = false
 
-		return decision
+		return decision, nil
 	}
 
 	code := strings.TrimSpace(rule.Code)
@@ -245,7 +261,14 @@ func (policy *compiledRunPolicy) resolve(
 		if entry.Matcher != nil {
 			matched, cached := matcherCache[selectedIndex]
 			if !cached {
-				matched = entry.Matcher.Match(path, isDir)
+				matchResult, err := entry.Matcher.Match(path, isDir)
+				if err != nil {
+					return RuleDecision{}, fmt.Errorf(
+						"entries[%d] path matcher: %w", selectedIndex, err,
+					)
+				}
+
+				matched = matchResult
 				if matcherCache != nil {
 					matcherCache[selectedIndex] = matched
 				}
@@ -269,7 +292,7 @@ func (policy *compiledRunPolicy) resolve(
 		}
 	}
 
-	return decision
+	return decision, nil
 }
 
 // cloneBoolPtr returns a detached optional boolean.

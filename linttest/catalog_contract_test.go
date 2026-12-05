@@ -42,8 +42,10 @@ func TestValidateCatalogContract(t *testing.T) {
 		switch code {
 		case 1001:
 			return "alpha.parse.unexpected-token"
+
 		case 1002:
 			return "alpha.parse.autofix-inserted-semicolon"
+
 		default:
 			return "alpha.unknown"
 		}

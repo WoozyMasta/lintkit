@@ -81,9 +81,9 @@ func CodeSelector(code string) (string, error) {
 }
 
 // Match reports function matcher result.
-func (fn PathMatcherFunc) Match(path string, isDir bool) bool {
+func (fn PathMatcherFunc) Match(path string, isDir bool) (bool, error) {
 	if fn == nil {
-		return false
+		return false, nil
 	}
 
 	return fn(path, isDir)

@@ -23,14 +23,15 @@ func PathRulesCompiler(options PathRulesCompilerOptions) PatternMatcherCompiler 
 //
 // Patterns are interpreted as "match when included":
 // each pattern is compiled as include rule and matcher default decision is exclude.
+// Candidate paths must use pathrules' canonical relative form.
 func CompilePathRulesMatcher(
 	patterns []string,
 	options PathRulesCompilerOptions,
 ) (PathMatcher, error) {
 	normalizedPatterns := normalizePatternList(patterns)
 	if len(normalizedPatterns) == 0 {
-		return PathMatcherFunc(func(string, bool) bool {
-			return false
+		return PathMatcherFunc(func(string, bool) (bool, error) {
+			return false, nil
 		}), nil
 	}
 
@@ -50,7 +51,7 @@ func CompilePathRulesMatcher(
 		return nil, err
 	}
 
-	return PathMatcherFunc(func(path string, isDir bool) bool {
+	return PathMatcherFunc(func(path string, isDir bool) (bool, error) {
 		return matcher.Included(path, isDir)
 	}), nil
 }

@@ -66,7 +66,9 @@ func TestProfileDecisionMatchesSequentialReference(t *testing.T) {
 			entry := PolicyRuleEntry{Selector: selectors[random.intN(len(selectors))]}
 			if random.intN(3) == 0 {
 				entry.Matcher = PathMatcherFunc(
-					func(path string, _ bool) bool { return strings.HasPrefix(path, "src/") },
+					func(path string, _ bool) (bool, error) {
+						return strings.HasPrefix(path, "src/"), nil
+					},
 				)
 			}
 
@@ -109,7 +111,11 @@ func TestProfileDecisionMatchesSequentialReference(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			want := sequentialReferenceDecision(policy, spec, target)
+			want, err := sequentialReferenceDecision(policy, spec, target)
+			if err != nil {
+				t.Fatal(err)
+			}
+
 			if !reflect.DeepEqual(got, want) {
 				t.Fatalf(
 					"seed=%d case=%d rule=%s: got=%+v want=%+v policy=%+v",
@@ -135,7 +141,12 @@ func TestProfileDecisionMatchesSequentialReference(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		wantEnabled := sequentialReferenceDecision(policy, specs[0], target).Enabled
+		wantDecision, err := sequentialReferenceDecision(policy, specs[0], target)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		wantEnabled := wantDecision.Enabled
 		if wantEnabled && (len(result.Diagnostics) != 1 ||
 			result.Diagnostics[0].RuleID != specs[0].ID) {
 			t.Fatalf(
@@ -154,7 +165,11 @@ func TestProfileDecisionMatchesSequentialReference(t *testing.T) {
 }
 
 // sequentialReferenceDecision applies policy entries in source order without compiled selectors.
-func sequentialReferenceDecision(policy RunPolicy, spec lint.RuleSpec, target lint.Target) RuleDecision {
+func sequentialReferenceDecision(
+	policy RunPolicy,
+	spec lint.RuleSpec,
+	target lint.Target,
+) (RuleDecision, error) {
 	want := RuleDecision{
 		Enabled:         spec.DefaultEnabled == nil || *spec.DefaultEnabled,
 		DefaultSeverity: spec.DefaultSeverity,
@@ -164,18 +179,41 @@ func sequentialReferenceDecision(policy RunPolicy, spec lint.RuleSpec, target li
 		want.DefaultSeverity = lint.SeverityWarning
 	}
 
-	pathEnabled := (policy.Enabled == nil || *policy.Enabled) &&
-		(policy.Include == nil || policy.Include.Match(target.Path, target.IsDir)) &&
-		(policy.Exclude == nil || !policy.Exclude.Match(target.Path, target.IsDir))
+	pathEnabled := policy.Enabled == nil || *policy.Enabled
+	if pathEnabled && policy.Include != nil {
+		matched, err := policy.Include.Match(target.Path, target.IsDir)
+		if err != nil {
+			return RuleDecision{}, err
+		}
+
+		pathEnabled = matched
+	}
+
+	if pathEnabled && policy.Exclude != nil {
+		matched, err := policy.Exclude.Match(target.Path, target.IsDir)
+		if err != nil {
+			return RuleDecision{}, err
+		}
+
+		pathEnabled = !matched
+	}
+
 	if !pathEnabled {
 		want.Enabled = false
 
-		return want
+		return want, nil
 	}
 
 	for _, entry := range policy.Entries {
-		if entry.Matcher != nil && !entry.Matcher.Match(target.Path, target.IsDir) {
-			continue
+		if entry.Matcher != nil {
+			matched, err := entry.Matcher.Match(target.Path, target.IsDir)
+			if err != nil {
+				return RuleDecision{}, err
+			}
+
+			if !matched {
+				continue
+			}
 		}
 
 		selector := strings.TrimSpace(entry.Selector)
@@ -210,7 +248,7 @@ func sequentialReferenceDecision(policy RunPolicy, spec lint.RuleSpec, target li
 
 	want.Options = cloned
 
-	return want
+	return want, nil
 }
 
 // boolPointer returns an addressable boolean for policy fixtures.

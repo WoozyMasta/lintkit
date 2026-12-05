@@ -64,11 +64,17 @@ func (profile *Profile) Prepare(ctx context.Context, target lint.Target, options
 	}
 
 	target.Kind = lint.NormalizeFileKind(target.Kind)
+
+	pathEnabled, err := profile.policy.PathEnabled(target.Path, target.IsDir)
+	if err != nil {
+		return nil, fmt.Errorf("match target path %q: %w", target.Path, err)
+	}
+
 	plan := &PreparedRun{
 		profile:     profile,
 		target:      target,
 		options:     options,
-		pathEnabled: profile.policy.PathEnabled(target.Path, target.IsDir),
+		pathEnabled: pathEnabled,
 	}
 
 	if profile.policy.HasMatchers {
@@ -330,9 +336,13 @@ func (plan *PreparedRun) resolveDecision(ctx context.Context, ruleID string) (Ru
 		}
 	}
 
-	decision := plan.profile.policy.resolve(
+	decision, err := plan.profile.policy.resolve(
 		spec, plan.target.Path, plan.target.IsDir, plan.matcherResults,
 	)
+	if err != nil {
+		return RuleDecision{}, fmt.Errorf("resolve path policy for rule %q: %w", id, err)
+	}
+
 	if !plan.pathEnabled {
 		decision.Enabled = false
 	}

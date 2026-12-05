@@ -28,6 +28,8 @@ and this project adheres to [Semantic Versioning][].
 
 ### Changed
 
+* **Breaking:** `PathMatcher.Match` returns errors,
+  and `PathRulesCompiler` propagates path validation errors.
 * **Breaking:** engine construction now accepts providers;
   registration, catalog declarations
   and runner contexts use the new provider contracts.

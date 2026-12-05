@@ -34,12 +34,12 @@ type RunPolicy struct {
 
 // PathMatcher reports whether one path matches policy condition.
 type PathMatcher interface {
-	// Match reports whether provided path and dir flag satisfy matcher.
-	Match(path string, isDir bool) bool
+	// Match reports whether the path satisfies matcher or an evaluation error.
+	Match(path string, isDir bool) (bool, error)
 }
 
 // PathMatcherFunc adapts function values to PathMatcher interface.
-type PathMatcherFunc func(path string, isDir bool) bool
+type PathMatcherFunc func(path string, isDir bool) (bool, error)
 
 // PolicyRuleEntry stores one ordered selector rule settings entry.
 type PolicyRuleEntry struct {

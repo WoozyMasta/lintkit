@@ -26,6 +26,8 @@ func TestCollectRegistrySnapshotNoProviders(t *testing.T) {
 		t.Fatalf("WriteFile(go.mod) error: %v", err)
 	}
 
+	writeFixtureWorkspace(t, workDir)
+
 	_, err := collectRegistrySnapshot(context.Background(), ProviderCollectOptions{
 		WorkDir: workDir,
 	})
@@ -46,11 +48,25 @@ func TestCollectRegistrySnapshotProviderCollectionFailure(t *testing.T) {
 		t.Fatalf("WriteFile(go.mod) error: %v", err)
 	}
 
+	writeFixtureWorkspace(t, workDir)
+
 	_, err := collectRegistrySnapshot(context.Background(), ProviderCollectOptions{
 		WorkDir: workDir,
 		Modules: []string{"not a valid import"},
 	})
 	if err == nil {
 		t.Fatal("collectRegistrySnapshot(invalid module) error=nil, want collection error")
+	}
+}
+
+// writeFixtureWorkspace keeps temporary fixture modules independent of parent go.work files.
+func writeFixtureWorkspace(t *testing.T, root string) {
+	t.Helper()
+
+	path := filepath.Join(root, "go.work")
+	contents := "go 1.26.0\n\nuse .\n"
+
+	if err := os.WriteFile(path, []byte(contents), 0o600); err != nil {
+		t.Fatalf("WriteFile(go.work) error: %v", err)
 	}
 }

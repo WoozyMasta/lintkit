@@ -44,12 +44,16 @@ func (result RunResult) Summary() DiagnosticSummary {
 		switch result.Diagnostics[index].Severity {
 		case lint.SeverityError:
 			summary.ErrorCount++
+
 		case lint.SeverityWarning:
 			summary.WarningCount++
+
 		case lint.SeverityInfo:
 			summary.InfoCount++
+
 		case lint.SeverityNotice:
 			summary.NoticeCount++
+
 		default:
 			summary.UnknownCount++
 		}

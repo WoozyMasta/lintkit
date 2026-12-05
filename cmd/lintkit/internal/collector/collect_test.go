@@ -240,12 +240,17 @@ func TestCollectSnapshotProviderFactory(t *testing.T) {
 		t.Skip("collector executes a generated Go program")
 	}
 
+	// This fixture is an independent consumer, not a member of the parent workspace.
+	t.Setenv("GOWORK", "off")
+
 	root := t.TempDir()
 
 	moduleRoot, err := lintkitModuleRoot()
 	if err != nil {
 		t.Fatal(err)
 	}
+
+	pathrulesRoot := filepath.Join(filepath.Dir(moduleRoot), "pathrules")
 
 	goMod := `module example.com/fixture
 
@@ -254,6 +259,12 @@ go 1.26
 require github.com/woozymasta/lintkit v0.0.0
 
 replace github.com/woozymasta/lintkit => ` + filepath.ToSlash(moduleRoot) + "\n"
+	if _, err := os.Stat(filepath.Join(pathrulesRoot, "go.mod")); err == nil {
+		goMod += "replace github.com/woozymasta/pathrules => " + filepath.ToSlash(pathrulesRoot) + "\n"
+	} else if !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("stat pathrules module: %v", err)
+	}
+
 	writeFixtureFile(t, filepath.Join(root, "go.mod"), goMod)
 	copyFixtureFile(t, filepath.Join(moduleRoot, "go.sum"), filepath.Join(root, "go.sum"))
 

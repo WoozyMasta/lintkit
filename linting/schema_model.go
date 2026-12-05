@@ -129,8 +129,13 @@ func buildRuleConfigEntry(
 		return PolicyRuleEntry{}, fmt.Errorf("compile rules[%d] exclude matcher: %w", index, err)
 	}
 
-	entry.Matcher = PathMatcherFunc(func(path string, isDir bool) bool {
-		return !excludeMatcher.Match(path, isDir)
+	entry.Matcher = PathMatcherFunc(func(path string, isDir bool) (bool, error) {
+		excluded, err := excludeMatcher.Match(path, isDir)
+		if err != nil {
+			return false, err
+		}
+
+		return !excluded, nil
 	})
 
 	return entry, nil

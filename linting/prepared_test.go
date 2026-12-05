@@ -879,7 +879,11 @@ func TestPreparedRunCachesApplicablePathMatcherResults(t *testing.T) {
 
 	profile, err := engine.Compile(RunPolicy{Entries: []PolicyRuleEntry{{
 		Selector: "module_alpha.*",
-		Matcher:  PathMatcherFunc(func(string, bool) bool { matcherCalls++; return true }),
+		Matcher: PathMatcherFunc(func(string, bool) (bool, error) {
+			matcherCalls++
+
+			return true, nil
+		}),
 		Settings: RuleSettings{Severity: lint.SeverityInfo},
 	}}})
 	if err != nil {
@@ -909,5 +913,39 @@ func TestPreparedRunCachesApplicablePathMatcherResults(t *testing.T) {
 
 	if matcherCalls != 1 {
 		t.Fatalf("matcher calls=%d after Run, want cached 1", matcherCalls)
+	}
+}
+
+// TestPreparedRunPropagatesEntryMatcherErrors covers policy decision matcher failures.
+func TestPreparedRunPropagatesEntryMatcherErrors(t *testing.T) {
+	t.Parallel()
+
+	matcherErr := errors.New("matcher failed")
+
+	engine := newEngineForTest()
+	if err := engine.registerRunners(testRunner{
+		spec: lint.RuleSpec{ID: "module_alpha.one", Module: "module_alpha", Message: "one"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	profile, err := engine.Compile(RunPolicy{Entries: []PolicyRuleEntry{{
+		Selector: "*",
+		Matcher: PathMatcherFunc(func(string, bool) (bool, error) {
+			return false, matcherErr
+		}),
+	}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	plan, err := profile.Prepare(context.Background(), lint.Target{Path: "src/file.cfg"}, RunOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = plan.Decision(context.Background(), "module_alpha.one")
+	if !errors.Is(err, matcherErr) {
+		t.Fatalf("Decision() error=%v, want matcher error", err)
 	}
 }

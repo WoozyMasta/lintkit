@@ -67,7 +67,11 @@ func TestRunPolicyConfigBuildNormalizesRules(t *testing.T) {
 		t.Fatalf("compileRunPolicy() error: %v", err)
 	}
 
-	decision := compiled.resolve(&spec, "workspace/a/source.cfg", false, nil)
+	decision, err := compiled.resolve(&spec, "workspace/a/source.cfg", false, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
 	if decision.Enabled {
 		t.Fatal("Resolve(normalized rules).Enabled=true, want false")
 	}
@@ -132,14 +136,14 @@ func TestRunPolicyConfigBuildCompilesMatchers(t *testing.T) {
 	compiler := func(patterns []string) (PathMatcher, error) {
 		copied := append([]string(nil), patterns...)
 
-		return PathMatcherFunc(func(path string, _ bool) bool {
+		return PathMatcherFunc(func(path string, _ bool) (bool, error) {
 			for index := range copied {
 				if strings.Contains(path, copied[index]) {
-					return true
+					return true, nil
 				}
 			}
 
-			return false
+			return false, nil
 		}), nil
 	}
 
@@ -160,11 +164,11 @@ func TestRunPolicyConfigBuildCompilesMatchers(t *testing.T) {
 		t.Fatal("Build().Entries[0].Matcher=nil, want matcher")
 	}
 
-	if !policy.Exclude.Match("workspace/vendor/source.cfg", false) {
+	if matched, err := policy.Exclude.Match("workspace/vendor/source.cfg", false); err != nil || !matched {
 		t.Fatal("Build().Exclude matcher mismatch")
 	}
 
-	if policy.Entries[0].Matcher.Match("workspace/generated/source.cfg", false) {
+	if matched, err := policy.Entries[0].Matcher.Match("workspace/generated/source.cfg", false); err != nil || matched {
 		t.Fatal("Build().Entries[0].Matcher(generated)=true, want false")
 	}
 }
