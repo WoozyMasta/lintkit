@@ -67,22 +67,28 @@ release: clean
 		-o $$out $(CMD_PKG) || exit $$?; \
 	done
 
-.PHONY: check-fast check ci
+.PHONY: check-fast check ci ci-debian
 
 check-fast: markdown-lint verify tidy vet align-fix lint-fix test
-check: check-fast test-race vulncheck fuzz generate release-notes
-ci: download tools-ci verify tidy-check vulncheck generate-check vet lint align test fuzz
+check: check-fast test-386 test-race vulncheck fuzz generate release-notes
+ci: download tools-ci verify tidy-check vulncheck generate-check vet lint align test-all
 
-.PHONY: test test-race fuzz
+ci-debian:
+	MSYS_NO_PATHCONV=1 docker run --rm -v "$(CURDIR):/ci" -w /ci docker.io/golang:1-trixie \
+		sh -c 'make ci release'
+
+.PHONY: test-all test test-386 test-race
+
+test-all: test test-386 test-race
 
 test:
 	$(GO) test ./...
 
+test-386:
+	GOARCH=386 $(GO) test -count=1 ./...
+
 test-race:
 	$(GO) test -race ./...
-
-fuzz:
-	$(GO) test -run='^$$' -fuzz='^FuzzPolicySelector$$' -fuzztime=$(FUZZ_TIME) ./linting
 
 .PHONY: bench bench-fast bench-reset
 
@@ -102,6 +108,11 @@ bench-fast:
 bench-reset:
 	rm -f "$(BENCH_REF)"
 
+.PHONY: fuzz
+
+fuzz:
+	$(GO) test -run='^$$' -fuzz='^FuzzPolicySelector$$' -fuzztime=$(FUZZ_TIME) ./linting
+
 .PHONY: download verify vet tidy tidy-check fmt fmt-check lint lint-fix lint-names align align-fix
 
 download:
@@ -117,11 +128,7 @@ tidy:
 	$(GO) mod tidy
 
 tidy-check:
-	@$(GO) mod tidy
-	@test -z "$$(git status --porcelain -- go.mod go.sum)" || { \
-		echo "go mod tidy: repository is not tidy"; \
-		exit 1; \
-	}
+	$(GO) mod tidy -diff
 
 fmt:
 	$(LINTER) fmt ./...
