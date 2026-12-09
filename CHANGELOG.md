@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning][].
 ### Removed
 -->
 
-## Unreleased
+## [0.3.0][] - 2026-12-09
 
 ### Added
 
@@ -60,6 +60,8 @@ and this project adheres to [Semantic Versioning][].
   mutable engine registration and map-based runtime policy.
 * Stage-based registration and the `--stage` and `--soft-providers` flags.
 * Rule-level documentation URL fields, superseded by references.
+
+[0.3.0]: https://github.com/WoozyMasta/lintkit/compare/v0.2.4...v0.3.0
 
 ## [0.2.4][] - 2026-10-20
 
