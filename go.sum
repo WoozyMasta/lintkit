@@ -1,7 +1,7 @@
 github.com/woozymasta/flags v0.15.0 h1:2O9gCFyo8/kOjUbajobKuKjWI6ZlfuqonpIFI42+TKk=
 github.com/woozymasta/flags v0.15.0/go.mod h1:auf2LTgzWUjDWZILgRKGF5Vy8D+0r2vXYiaCvIBPBOo=
-github.com/woozymasta/pathrules v0.3.0 h1:4lXcdesFSDMnRt4XIoYgoRWf4uCnl+r8rzD6ptqqQjw=
-github.com/woozymasta/pathrules v0.3.0/go.mod h1:0401/EsfFK1efQsnCcVTqE5ZH7FeBbE+odbO1/3mM2I=
+github.com/woozymasta/pathrules v0.4.0 h1:lN78v6z40YowGV9r0J/oluksD8j7DUP+fbrLDuzQyHU=
+github.com/woozymasta/pathrules v0.4.0/go.mod h1:0401/EsfFK1efQsnCcVTqE5ZH7FeBbE+odbO1/3mM2I=
 go.yaml.in/yaml/v3 v3.0.6 h1:zcDfvjXEqTQmpjniUBLc91xYJMB2c4QOFxEF/LCEckM=
 go.yaml.in/yaml/v3 v3.0.6/go.mod h1:HVTZu1O7/Vkt2N+BFy8Zza+lnLsABggaTM2ZpNIGuKg=
 golang.org/x/sys v0.47.0 h1:o7XGOvZQCADBQQ4Y7VNq2dRWQR7JmOUW8Kxx4ZsNgWs=
