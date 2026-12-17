@@ -22,9 +22,8 @@ func RunCollector(
 	collectorTempDir string,
 	keepCollector bool,
 	packages []string,
-	scopes []string,
 ) ([]byte, error) {
-	source, err := BuildCollectorProgram(packages, scopes)
+	source, err := BuildCollectorProgram(packages)
 	if err != nil {
 		return nil, err
 	}

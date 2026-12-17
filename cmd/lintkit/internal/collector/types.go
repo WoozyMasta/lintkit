@@ -23,24 +23,6 @@ type Options struct {
 	KeepCollector bool
 }
 
-// collectorImport stores one generated provider import entry.
-type collectorImport struct {
-	// Alias stores deterministic generated import alias.
-	Alias string
-
-	// Path stores provider package import path.
-	Path string
-}
-
-// collectorTemplateData stores template input for collector source.
-type collectorTemplateData struct {
-	// Imports stores generated provider package imports.
-	Imports []collectorImport
-
-	// Scopes stores normalized scope filter tokens.
-	Scopes []string
-}
-
 // listedPackage stores minimal go list package payload used by discovery.
 type listedPackage struct {
 	// ImportPath stores package import path.

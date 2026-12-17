@@ -6,38 +6,29 @@ import (
 	"os"
 
 	"github.com/woozymasta/lintkit/lint"
-	"github.com/woozymasta/lintkit/linting"
-{{- range .Imports }}
-	{{ .Alias }} {{ printf "%q" .Path }}
+	"github.com/woozymasta/lintkit/registry"
+{{- range $i, $path := . }}
+	provider_{{ $i }} {{ printf "%q" $path }}
 {{- end }}
 )
 
 // main constructs providers and writes one metadata snapshot to stdout.
 func main() {
-	providers := make([]lint.Provider, 0, {{ len .Imports }})
-{{- range .Imports }}
-	{{ .Alias }}Provider, err := {{ .Alias }}.NewLintProvider()
+	providers := make([]lint.Provider, 0, {{ len . }})
+{{- range $i, $path := . }}
+	provider_{{ $i }}Provider, err := provider_{{ $i }}.NewLintProvider()
 	if err != nil {
-		fail({{ printf "%q" (printf "construct provider %s" .Path) }}, err)
+		fail({{ printf "%q" (printf "construct provider %s" $path) }}, err)
 	}
 
-	var {{ .Alias }}Typed lint.Provider = {{ .Alias }}Provider
-	providers = append(providers, {{ .Alias }}Typed)
+	providers = append(providers, provider_{{ $i }}Provider)
 {{- end }}
 
-	engine, err := linting.NewEngine(providers...)
+	snapshot, err := registry.SnapshotFromProviders(providers...)
 	if err != nil {
 		fail("construct engine", err)
 	}
 
-	snapshot := engine.Snapshot()
-{{- if .Scopes }}
-	snapshot = filterSnapshot(snapshot, []string{
-{{- range .Scopes }}
-		{{ printf "%q" . }},
-{{- end }}
-	})
-{{- end }}
 	if err := json.NewEncoder(os.Stdout).Encode(snapshot); err != nil {
 		fail("encode snapshot", err)
 	}
@@ -47,37 +38,4 @@ func main() {
 func fail(operation string, err error) {
 	_, _ = fmt.Fprintf(os.Stderr, "%s: %v\n", operation, err)
 	os.Exit(1)
-}
-
-// filterSnapshot retains matching rules and their module descriptors.
-func filterSnapshot(snapshot lint.RegistrySnapshot, scopes []string) lint.RegistrySnapshot {
-	selected := make(map[string]struct{}, len(scopes))
-	for _, scope := range scopes {
-		selected[scope] = struct{}{}
-	}
-
-	rules := make([]lint.RuleSpec, 0, len(snapshot.Rules))
-	modules := make(map[string]struct{})
-
-	for _, rule := range snapshot.Rules {
-		if _, ok := selected[rule.Scope]; !ok {
-			continue
-		}
-
-		rules = append(rules, rule)
-		modules[rule.Module] = struct{}{}
-	}
-
-	moduleSpecs := make([]lint.ModuleSpec, 0, len(modules))
-
-	for _, module := range snapshot.Modules {
-		if _, ok := modules[module.ID]; ok {
-			moduleSpecs = append(moduleSpecs, module)
-		}
-	}
-
-	return lint.RegistrySnapshot{
-		Modules: moduleSpecs,
-		Rules:   rules,
-	}
 }

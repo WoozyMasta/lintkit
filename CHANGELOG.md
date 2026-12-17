@@ -14,6 +14,14 @@ and this project adheres to [Semantic Versioning][].
 ### Removed
 -->
 
+## Unreleased
+
+### Changed
+
+* `lintkit snapshot` requests only the package metadata needed
+  for provider discovery from `go list`.
+  Changing `--scope` no longer changes the generated collector source.
+
 ## [0.3.0][] - 2026-12-09
 
 ### Added

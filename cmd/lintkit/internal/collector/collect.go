@@ -41,7 +41,6 @@ func CollectSnapshot(ctx context.Context, options Options) (lint.RegistrySnapsho
 		resolvedOptions.CollectorTempDir,
 		resolvedOptions.KeepCollector,
 		packages,
-		resolvedOptions.Scopes,
 	)
 	if err != nil {
 		return lint.RegistrySnapshot{}, fmt.Errorf("%w: %w", errProviderCollection, err)
@@ -60,7 +59,7 @@ func CollectSnapshot(ctx context.Context, options Options) (lint.RegistrySnapsho
 		return lint.RegistrySnapshot{}, err
 	}
 
-	return snapshot, nil
+	return filterSnapshot(snapshot, resolvedOptions.Scopes), nil
 }
 
 // ResolvePackages returns unique sorted provider package import paths.
@@ -69,6 +68,38 @@ func ResolvePackages(
 	modules []string,
 ) ([]string, error) {
 	return resolvePackages(context.Background(), workDir, modules)
+}
+
+// filterSnapshot retains matching rules and their module descriptors in registry order.
+func filterSnapshot(snapshot lint.RegistrySnapshot, scopes []string) lint.RegistrySnapshot {
+	if len(scopes) == 0 {
+		return snapshot
+	}
+
+	var filtered lint.RegistrySnapshot
+
+	selected := make(map[string]struct{}, len(scopes))
+	for _, scope := range scopes {
+		selected[scope] = struct{}{}
+	}
+
+	modules := make(map[string]struct{}, len(snapshot.Modules))
+	for i := range snapshot.Rules {
+		rule := &snapshot.Rules[i]
+		if _, ok := selected[rule.Scope]; ok {
+			filtered.Rules = append(filtered.Rules, *rule)
+			modules[rule.Module] = struct{}{}
+		}
+	}
+
+	for i := range snapshot.Modules {
+		module := &snapshot.Modules[i]
+		if _, ok := modules[module.ID]; ok {
+			filtered.Modules = append(filtered.Modules, *module)
+		}
+	}
+
+	return filtered
 }
 
 // resolvePackages resolves explicit or build-selected provider package paths.

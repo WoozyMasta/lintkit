@@ -11,20 +11,7 @@ import (
 )
 
 // BuildCollectorProgram renders helper source for provider collection.
-func BuildCollectorProgram(packages []string, scopes []string) ([]byte, error) {
-	imports := make([]collectorImport, 0, len(packages))
-	for index, packagePath := range packages {
-		imports = append(imports, collectorImport{
-			Alias: fmt.Sprintf("provider_%d", index),
-			Path:  packagePath,
-		})
-	}
-
-	data := collectorTemplateData{
-		Imports: imports,
-		Scopes:  scopes,
-	}
-
+func BuildCollectorProgram(packages []string) ([]byte, error) {
 	var output bytes.Buffer
 
 	parsedTemplate, err := template.New("provider_collector_program").Parse(collectorProgramTemplateText)
@@ -32,7 +19,7 @@ func BuildCollectorProgram(packages []string, scopes []string) ([]byte, error) {
 		return nil, fmt.Errorf("%w: parse template: %w", errProviderCollection, err)
 	}
 
-	if err := parsedTemplate.Execute(&output, data); err != nil {
+	if err := parsedTemplate.Execute(&output, packages); err != nil {
 		return nil, fmt.Errorf("%w: execute template: %w", errProviderCollection, err)
 	}
 

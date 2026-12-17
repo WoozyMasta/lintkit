@@ -50,6 +50,9 @@
       "properties": {
         "enabled": {
           "description": "Enabled overrides rule enable state when set.",
+          "examples": [
+            true
+          ],
           "type": "boolean"
         },
         "exclude": {

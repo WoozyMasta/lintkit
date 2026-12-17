@@ -117,6 +117,7 @@ Enabled overrides rule enable state when set.
 | --- | --- |
 | Type | `boolean` |
 | Required | no |
+| Examples | `true` |
 
 ### RunPolicyRuleConfig.exclude
 
@@ -178,7 +179,8 @@ fail_on: error
 # Later entries override earlier entries.
 rules:
   - # Enabled overrides rule enable state when set.
-    enabled: false
+    # Example: true
+    enabled: true
     # Exclude stores optional path patterns where this entry is not applied.
     exclude:
       - '**/generated/**'

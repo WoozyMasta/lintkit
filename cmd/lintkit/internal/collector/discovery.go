@@ -22,7 +22,9 @@ import (
 
 // listDependencyPackages lists build-selected packages in the work directory.
 func listDependencyPackages(ctx context.Context, workDir string) ([]listedPackage, error) {
-	command := exec.CommandContext(ctx, "go", "list", "-deps", "-json", "./...")
+	command := exec.CommandContext(
+		ctx, "go", "list", "-deps", "-json=ImportPath,Dir,GoFiles,CgoFiles,Standard", "./...",
+	)
 	command.Dir = workDir
 
 	var (

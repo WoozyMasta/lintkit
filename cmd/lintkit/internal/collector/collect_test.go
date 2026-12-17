@@ -18,6 +18,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/woozymasta/lintkit/lint"
 )
 
 // TestDetectProviderImportPaths covers detect provider import paths behavior.
@@ -146,10 +148,7 @@ func TestResolvePackagesWithModulesSkipsDiscovery(t *testing.T) {
 func TestBuildCollectorProgramQuotesImportsAndUsesFactory(t *testing.T) {
 	t.Parallel()
 
-	program, err := BuildCollectorProgram(
-		[]string{"example.com/provider/path"},
-		[]string{"parse"},
-	)
+	program, err := BuildCollectorProgram([]string{"example.com/provider/path", "example.com/other"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -158,8 +157,8 @@ func TestBuildCollectorProgramQuotesImportsAndUsesFactory(t *testing.T) {
 	for _, expected := range []string{
 		`provider_0 "example.com/provider/path"`,
 		"provider_0.NewLintProvider()",
-		"linting.NewEngine(providers...)",
-		"filterSnapshot(snapshot, []string{",
+		"provider_1.NewLintProvider()",
+		"registry.SnapshotFromProviders(providers...)",
 	} {
 		if !strings.Contains(text, expected) {
 			t.Fatalf("generated collector missing %q:\n%s", expected, text)
@@ -174,7 +173,7 @@ func TestBuildCollectorProgramQuotesImportsAndUsesFactory(t *testing.T) {
 // TestBuildCollectorProgramQuotesFailureMessage
 // covers construction of collector program quotes failure message.
 func TestBuildCollectorProgramQuotesFailureMessage(t *testing.T) {
-	program, err := BuildCollectorProgram([]string{`example.com/provider"slash\path`}, nil)
+	program, err := BuildCollectorProgram([]string{`example.com/provider"slash\path`})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -183,6 +182,41 @@ func TestBuildCollectorProgramQuotesFailureMessage(t *testing.T) {
 		token.NewFileSet(), "collector.go", program, parser.AllErrors,
 	); err != nil {
 		t.Fatalf("generated collector source is invalid: %v", err)
+	}
+}
+
+// TestFilterSnapshot checks rule order, module selection and empty matches.
+func TestFilterSnapshot(t *testing.T) {
+	t.Parallel()
+
+	snapshot := lint.RegistrySnapshot{
+		Modules: []lint.ModuleSpec{
+			{ID: "a", Name: "First"},
+			{ID: "b", Name: "Second"},
+			{ID: "c", Name: "Third"},
+		},
+		Rules: []lint.RuleSpec{
+			{Module: "a", Scope: "parse"},
+			{Module: "a", Scope: "validate"},
+			{Module: "b", Scope: "other"},
+			{Module: "c", Scope: "parse"},
+		},
+	}
+
+	if got := filterSnapshot(snapshot, nil); !reflect.DeepEqual(got, snapshot) {
+		t.Fatalf("unfiltered snapshot = %+v", got)
+	}
+
+	if got := filterSnapshot(snapshot, []string{"missing"}); len(got.Rules)+len(got.Modules) != 0 {
+		t.Fatalf("unexpected matches = %+v", got)
+	}
+
+	want := lint.RegistrySnapshot{
+		Modules: []lint.ModuleSpec{snapshot.Modules[0], snapshot.Modules[2]},
+		Rules:   []lint.RuleSpec{snapshot.Rules[0], snapshot.Rules[1], snapshot.Rules[3]},
+	}
+	if got := filterSnapshot(snapshot, []string{"parse", "validate"}); !reflect.DeepEqual(got, want) {
+		t.Fatalf("filtered snapshot = %+v, want %+v", got, want)
 	}
 }
 
@@ -217,7 +251,6 @@ func TestRunCollectorCancellationCleansGeneratedSource(t *testing.T) {
 		t.TempDir(),
 		collectorDir,
 		false,
-		nil,
 		nil,
 	)
 	if !errors.Is(err, context.Canceled) {
@@ -395,16 +428,13 @@ func NewLintProvider() (lint.Provider, error) {
 		t.Fatalf("snapshot JSON is invalid: %s", encoded)
 	}
 
-	repeated, err := CollectSnapshot(context.Background(), Options{
-		WorkDir: root,
-		Modules: []string{"example.com/fixture/provider"},
-	})
+	autoSnapshot, err := CollectSnapshot(context.Background(), Options{WorkDir: root})
 	if err != nil {
-		t.Fatalf("repeat CollectSnapshot() error: %v", err)
+		t.Fatalf("CollectSnapshot() with discovery: %v", err)
 	}
 
-	if !reflect.DeepEqual(snapshot, repeated) {
-		t.Fatalf("repeated snapshots differ:\nfirst=%+v\nsecond=%+v", snapshot, repeated)
+	if !reflect.DeepEqual(snapshot, autoSnapshot) {
+		t.Fatalf("snapshots differ:\nexplicit=%+v\ndiscovered=%+v", snapshot, autoSnapshot)
 	}
 
 	filtered, err := CollectSnapshot(context.Background(), Options{
