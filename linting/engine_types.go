@@ -4,12 +4,7 @@
 
 package linting
 
-import (
-	"github.com/woozymasta/lintkit/lint"
-	"go.yaml.in/yaml/v3"
-)
-
-var _ yaml.Marshaler = RunOptions{}
+import "github.com/woozymasta/lintkit/lint"
 
 // RunOptions controls one prepared execution.
 type RunOptions struct {

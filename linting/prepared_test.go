@@ -17,8 +17,9 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// TestRunOptionsRuleIDsJSONYAMLNilAndEmpty
-// covers run options rule i ds jsonyaml nil and empty behavior.
+var _ yaml.Marshaler = RunOptions{}
+
+// TestRunOptionsRuleIDsJSONYAMLNilAndEmpty checks that both formats preserve nil and empty rule selections.
 func TestRunOptionsRuleIDsJSONYAMLNilAndEmpty(t *testing.T) {
 	for _, format := range []string{"json", "yaml"} {
 		for _, input := range []RunOptions{
