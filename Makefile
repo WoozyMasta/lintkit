@@ -17,7 +17,6 @@ CGO_ENABLED      ?= 0
 GOFLAGS          ?= -buildvcs=auto -trimpath
 LDFLAGS          ?= -s -w
 GOWORK           ?= off
-GOFTAGS          ?= forceposix
 MODULE_PATH      ?= $(shell GOWORK=off $(GO) list -m -f '{{.Path}}')
 RELEASE_MATRIX   ?= linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64
 NATIVE_GOOS      := $(shell GOWORK=$(GOWORK) $(GO) env GOOS)
@@ -50,7 +49,7 @@ build: clean
 	@echo ">> building native: $(BINARY)$(NATIVE_EXTENSION)"
 	GOOS=$(NATIVE_GOOS) GOARCH=$(NATIVE_GOARCH) \
 	GOWORK=$(GOWORK) CGO_ENABLED=$(CGO_ENABLED) \
-	$(GO) build $(GOFLAGS) -ldflags="$(LDFLAGS) $(LDFLAGS_X)" -tags "$(GOFTAGS)" $(EXTRA_BUILD_FLAGS) \
+	$(GO) build $(GOFLAGS) -ldflags="$(LDFLAGS) $(LDFLAGS_X)" $(EXTRA_BUILD_FLAGS) \
 	-o $(OUTPUT_DIR)/$(BINARY)$(NATIVE_EXTENSION) $(CMD_PKG)
 
 release: clean
@@ -63,7 +62,7 @@ release: clean
 		echo ">> building $$out"; \
 		GOOS=$$goos GOARCH=$$goarch \
 		GOWORK=$(GOWORK) CGO_ENABLED=$(CGO_ENABLED) \
-		$(GO) build $(GOFLAGS) -ldflags="$(LDFLAGS) $(LDFLAGS_X)" -tags "$(GOFTAGS)" \
+		$(GO) build $(GOFLAGS) -ldflags="$(LDFLAGS) $(LDFLAGS_X)" \
 		-o $$out $(CMD_PKG) || exit $$?; \
 	done
 
