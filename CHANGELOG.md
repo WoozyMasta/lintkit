@@ -14,13 +14,19 @@ and this project adheres to [Semantic Versioning][].
 ### Removed
 -->
 
-## Unreleased
+## [0.3.1][] - 2026-12-17
 
 ### Changed
 
 * `lintkit snapshot` requests only the package metadata needed
   for provider discovery from `go list`.
   Changing `--scope` no longer changes the generated collector source.
+* Windows builds accept slash-prefixed options
+  and adapt help output to the detected shell.
+* Importing `linting`, `registry` or `linttest` no longer pulls YAML package.
+  `RunOptions` retains its YAML serialization behavior.
+
+[0.3.1]: https://github.com/WoozyMasta/lintkit/compare/v0.3.0...v0.3.1
 
 ## [0.3.0][] - 2026-12-09
 
