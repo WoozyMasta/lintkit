@@ -23,7 +23,7 @@ RELEASE_MATRIX   ?= linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/am
 NATIVE_GOOS      := $(shell GOWORK=$(GOWORK) $(GO) env GOOS)
 NATIVE_GOARCH    := $(shell GOWORK=$(GOWORK) $(GO) env GOARCH)
 NATIVE_EXTENSION := $(if $(filter $(NATIVE_GOOS),windows),.exe,)
-VERSION          := $(shell git describe --tags --dirty=' (dirty)' 2>/dev/null || echo v0.0.0)
+VERSION          := $(shell git describe --tags --dirty 2>/dev/null || echo v0.0.0)
 COMMIT           := $(shell git rev-parse HEAD 2>/dev/null || echo unknown)
 DATE             := $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
 URL              ?= https://$(MODULE_PATH)
@@ -70,16 +70,16 @@ release: clean
 .PHONY: check-fast check ci ci-debian
 
 check-fast: markdown-lint verify tidy vet align-fix lint-fix test
-check: check-fast test-386 test-race vulncheck fuzz generate release-notes
+check: check-fast test-386 test-race test-compat vulncheck fuzz generate release-notes
 ci: download tools-ci verify tidy-check vulncheck generate-check vet lint align test-all
 
 ci-debian:
 	MSYS_NO_PATHCONV=1 docker run --rm -v "$(CURDIR):/ci" -w /ci docker.io/golang:1-trixie \
 		sh -c 'make ci release'
 
-.PHONY: test-all test test-386 test-race
+.PHONY: test-all test test-386 test-race test-compat
 
-test-all: test test-386 test-race
+test-all: test test-386 test-race test-compat
 
 test:
 	$(GO) test ./...
@@ -89,6 +89,14 @@ test-386:
 
 test-race:
 	$(GO) test -race ./...
+
+test-compat:
+	@set -e; for target in $(RELEASE_MATRIX); do \
+		echo ">> checking $$target"; \
+		GOOS=$${target%%/*} GOARCH=$${target##*/} \
+		GOWORK=$(GOWORK) CGO_ENABLED=$(CGO_ENABLED) \
+		$(GO) build $(GOFLAGS) ./...; \
+	done
 
 .PHONY: bench bench-fast bench-reset
 
